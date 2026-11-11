@@ -27,6 +27,9 @@ canvas{object-fit:contain}
 .b{display:block;width:100%;margin:8px 0 0;border:0;border-radius:10px;padding:12px;font-size:15px;font-weight:800;cursor:pointer;color:#fff}
 .b1{background:#2f9e44}.b2{background:#c92a2a}.b3{background:#4263eb}
 .b small{display:block;font-weight:500;opacity:.85;font-size:11px}
+
+/* Desktop: hide mobile touch joystick and jump button; keyboard controls remain active */
+@media (hover: hover) and (pointer: fine) { #js, #bj { display: none !important; } }
 </style>
 <style id="adcss">
 #adb{position:fixed;top:0;left:0;right:0;height:50px;z-index:60;background:#0b0d16;border-bottom:1px solid #ffffff22;display:flex;align-items:center;justify-content:center;overflow:hidden}

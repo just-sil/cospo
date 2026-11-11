@@ -48,3 +48,71 @@ table{border-collapse:collapse;width:100%}
 canvas.ch{width:100%;height:190px;background:#10142b;border-radius:12px}
 .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#3a4066}.tag.admin{background:#7048e8}.tag.ban{background:var(--bad)}
 .switch{display:flex;align-items:center;gap:8px}.switch input{width:auto}
+
+
+/* Woolly Run visual refresh — polished game UI */
+:root{
+ --bg:#090d1c;--fg:#f7f8ff;--card:rgba(19,27,49,.82);--card2:#202c4b;
+ --line:rgba(164,190,255,.18);--acc:#8b5cf6;--ok:#35c98a;--gold:#ffd166;--muted:#aab8d5;
+}
+html{scroll-behavior:smooth}
+body{
+ background:
+  radial-gradient(ellipse at 12% 0%,rgba(89,109,255,.22),transparent 38%),
+  radial-gradient(ellipse at 90% 18%,rgba(0,214,170,.12),transparent 32%),
+  linear-gradient(180deg,#0b1022 0%,#080b17 100%) fixed;
+ background-attachment:fixed;
+}
+body:before{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.18;
+ background-image:radial-gradient(#d9e5ff 1px,transparent 1px);
+ background-size:32px 32px;
+ mask-image:linear-gradient(to bottom,black,transparent 85%);
+}
+.wrap{padding-top:22px}
+.top{margin:10px 0 22px}
+.top img.logo{height:58px;filter:drop-shadow(0 8px 20px #5b4bff44);transition:transform .2s}
+.top img.logo:hover{transform:rotate(-3deg) scale(1.04)}
+.card{
+ background:linear-gradient(145deg,rgba(26,36,64,.92),rgba(13,19,37,.88));
+ border:1px solid rgba(164,190,255,.17);
+ border-radius:20px;box-shadow:0 12px 36px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.04);
+ backdrop-filter:blur(14px);transition:border-color .2s,transform .2s,box-shadow .2s;
+}
+.card h2{letter-spacing:-.025em}
+.chip,.btn{
+ border:1px solid rgba(180,197,255,.16);
+ background:linear-gradient(145deg,#263454,#1b2540);
+ box-shadow:0 3px 0 rgba(0,0,0,.18);
+ transition:transform .16s ease,filter .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.chip:hover,.btn:hover{transform:translateY(-2px);filter:brightness(1.12);border-color:#9c9eff;box-shadow:0 8px 22px #0003}
+.btn.pri{background:linear-gradient(115deg,#8b5cf6,#5b7cfa 55%,#28c7b7);box-shadow:0 8px 24px #6558e544}
+.btn.green{background:linear-gradient(120deg,#20b981,#16a085)}
+.btn.red{background:linear-gradient(120deg,#ef476f,#d62839)}
+h1{font-size:clamp(26px,5vw,36px);letter-spacing:-.04em;line-height:1.1}
+h2{letter-spacing:-.02em}
+input,select,textarea{background:rgba(8,13,28,.8);border-color:rgba(164,190,255,.2)}
+input:focus,select:focus,textarea:focus{outline:2px solid #8b5cf6;box-shadow:0 0 0 4px #8b5cf622}
+.tabs{background:#0b1124;border:1px solid #ffffff0b}
+.tabs button.on{background:linear-gradient(120deg,#8b5cf6,#5b7cfa);box-shadow:0 5px 16px #6d5df344}
+.stat{background:linear-gradient(145deg,#253452,#17223b);border:1px solid #ffffff0b}
+.stat b{letter-spacing:-.04em}
+.lbt tr{transition:background .15s}
+.lbt tr:hover{background:#ffffff0a}
+.lbt tr.me{background:#ffd16618}
+table{border-radius:12px;overflow:hidden}
+.msg{border-radius:12px}
+.nav{gap:9px}
+.nav .chip{padding:9px 13px}
+.lv div{border:1px solid #ffffff10;transition:transform .16s,opacity .16s}
+.lv div:hover{transform:translateY(-2px)}
+@keyframes wrFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.logo{animation:wrFloat 5s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:520px){
+ .wrap{padding:14px 10px 32px}
+ .card{padding:15px;border-radius:17px}
+ .top img.logo{height:46px}
+ .chip{font-size:12px;padding:7px 10px}
+}
