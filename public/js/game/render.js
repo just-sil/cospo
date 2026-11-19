@@ -43,6 +43,7 @@
     ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(-17, -20, 4.5, 0, TAU); ctx.fill();
     // wool body: a cluster of puffs with a darker under-layer
     var puffs = [[-11, -17, 8], [-3, -21, 9.5], [6, -19, 8.5], [-7, -27, 7.5], [3, -28, 8], [10, -24, 7], [-13, -24, 6.5], [0, -14, 9]];
+    ctx.fillStyle = 'rgba(30,24,60,.32)'; puffs.forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1] + 1, p[2] + 1.8, 0, TAU); ctx.fill(); }); // soft outline for contrast
     ctx.fillStyle = sh; puffs.forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1] + 1.8, p[2], 0, TAU); ctx.fill(); });
     ctx.fillStyle = fill; puffs.forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1], p[2], 0, TAU); ctx.fill(); });
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(-4, -29, 3.4, 0, TAU); ctx.arc(-11, -22, 2.2, 0, TAU); ctx.fill();

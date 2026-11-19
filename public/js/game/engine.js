@@ -72,14 +72,14 @@
       pl.maxHearts = (G.mode === 'endless' ? 2 : 3) + (items.heart ? 1 : 0);
       pl.hearts = pl.maxHearts; pl.shield = !!items.shield; pl.magnet = !!items.magnet;
       placePlayer(spawn.x, spawn.y); startX = pl.x;
-      G.wall = -T * 6; G.wallSpeed = 95;
+      G.wall = -T * 16; G.wallSpeed = 95;
       resize();
       G.cam.x = targetCamX(); G.cam.y = targetCamY();
     }
     function ensureEndless(ahead) {
       while (G.cols * T < G.cam.x + G.view.w + ahead) addColumns(stream.next(G.distance), G.cols);
     }
-    function placePlayer(fx, fy) { pl.x = fx - pl.w / 2; pl.y = fy - pl.h; pl.vx = 0; pl.vy = 0; pl.mover = null; }
+    function placePlayer(fx, fy) { pl.x = fx - pl.w / 2; pl.y = fy - pl.h; pl.vx = 0; pl.vy = 0; pl.mover = null; pl.groundY = fy; }
 
     // ---------- tiles ----------
     function tile(c, r) { if (r < 0 || c < 0) return c < 0 ? GROUND : EMPTY; if (r >= ROWS) return EMPTY; if (G.mode === 'level' && c >= G.cols) return GROUND; var row = G.grid[r]; return row && row[c] !== undefined ? row[c] : EMPTY; }
@@ -101,7 +101,11 @@
     }
     function targetCamY() {
       if (G.view.h >= H) return H - G.view.h;
-      return Math.max(0, Math.min(pl.y + pl.h - G.view.h * 0.62, H - G.view.h));
+      // follow the height of the last surface stood on (not every jump), so the ground stays in view
+      var y = Math.min((pl.groundY || H) - G.view.h * 0.6, H - G.view.h);
+      if (pl.y - 50 < y) y = pl.y - 50;                                         // springs / high jumps
+      if (pl.y + pl.h + 30 > y + G.view.h) y = pl.y + pl.h + 30 - G.view.h;     // falling
+      return Math.max(0, Math.min(y, H - G.view.h));
     }
 
     // ---------- particles ----------
@@ -140,7 +144,7 @@
         }
       }
     }
-    function land(y) { if (!pl.onGround && pl.vy > 380) { pl.squash = Math.min(1, pl.vy / 900); burst(pl.x + pl.w / 2, y, 5, 'rgba(255,255,255,.8)', 70, 0.35, 'dust', 4); } pl.y = y - pl.h; pl.vy = 0; pl.onGround = true; pl.coyote = 0.1; }
+    function land(y) { if (!pl.onGround && pl.vy > 380) { pl.squash = Math.min(1, pl.vy / 900); burst(pl.x + pl.w / 2, y, 5, 'rgba(255,255,255,.8)', 70, 0.35, 'dust', 4); } pl.y = y - pl.h; pl.vy = 0; pl.onGround = true; pl.coyote = 0.1; pl.groundY = y; }
     function hitBonus(c, r) {
       setTile(c, r, USED); G.bumps[c + ',' + r] = 0.2; G.coins++; play('coin');
       G.particles.push({ x: c * T + T / 2, y: r * T - 10, vx: 0, vy: -420, life: 0.5, max: 0.5, type: 'coin' });
@@ -193,18 +197,18 @@
       if (G.state === 'play' || G.state === 'won' || G.state === 'dying') updateWorld(dt);
       if (G.state === 'play') updatePlayer(dt);
       else if (G.state === 'dying') { pl.vy += P.grav * dt; pl.y += pl.vy * dt; pl.spin += dt * 10; }
-      else if (G.state === 'won') { pl.vx = 120; pl.dir = 1; pl.x += pl.vx * dt; pl.phase += dt * 14; }
+      else if (G.state === 'won') { pl.vx = 120; pl.dir = 1; pl.vy = Math.min(P.maxFall, pl.vy + P.grav * dt); pl.onGround = false; moveX(pl.vx * dt); moveY(pl.vy * dt); if (pl.onGround) pl.phase += dt * 14; }
       if (G.state === 'dying' || G.state === 'won') { G.endT -= dt; if (G.endT <= 0) finish(); }
       updateParticles(dt);
       G.cam.x += (targetCamX() - G.cam.x) * Math.min(1, dt * 8);
-      G.cam.y += (targetCamY() - G.cam.y) * Math.min(1, dt * 6);
+      G.cam.y += (targetCamY() - G.cam.y) * Math.min(1, dt * 5);
       if (G.shake > 0) G.shake -= dt;
     }
     function updateWorld(dt) {
       var t = G.t;
       // movers
       G.movers.forEach(function (m) {
-        m.ph += dt; var off = (Math.sin(m.ph * 0.9 - Math.PI / 2) + 1) / 2 * m.range, nx = m.type === 'h' ? m.x0 + off : m.x0, ny = m.type === 'v' ? m.y0 - off : m.y0;
+        m.ph += dt; var off = (Math.sin(m.ph * 1.3 - Math.PI / 2) + 1) / 2 * m.range, nx = m.type === 'h' ? m.x0 + off : m.x0, ny = m.type === 'v' ? m.y0 - off : m.y0;
         m.dx = nx - m.x; m.dy = ny - m.y; m.x = nx; m.y = ny;
       });
       // springs
@@ -359,6 +363,12 @@
         }
       }
       // movers + springs
+      G.movers.forEach(function (m) { // dashed track showing where the platform travels
+        var ax = m.x0 + m.w / 2, ay = m.y0 + 8, bx = m.type === 'h' ? ax + m.range : ax, by = m.type === 'v' ? ay - m.range : ay;
+        if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1) return;
+        c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 3; c.setLineDash([6, 7]); c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); c.setLineDash([]);
+        c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(ax, ay, 4, 0, 6.3); c.arc(bx, by, 4, 0, 6.3); c.fill();
+      });
       G.movers.forEach(function (m) { if (m.x > x1 || m.x + m.w < x0) return; for (var i = 0; i < 3; i++) c.drawImage(R.tileSprite('plat'), m.x + i * T, m.y, T + 0.3, T); c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.arc(m.x + m.w / 2, m.y + 8, 2.5, 0, 6.3); c.fill(); });
       G.springs.forEach(function (sp) { if (sp.x > x0 && sp.x < x1) RD.drawSpring(c, sp.x, sp.y, sp.comp); });
       // items
@@ -379,7 +389,8 @@
       var flash = pl.inv > 0 && Math.floor(pl.inv * 12) % 2 === 0;
       c.save();
       if (pl.dead) { c.translate(pl.x + pl.w / 2, pl.y + pl.h / 2); c.rotate(pl.spin); c.translate(-(pl.x + pl.w / 2), -(pl.y + pl.h / 2)); }
-      if (G.state !== 'won' || G.endT > 0.7) RD.drawSheep(c, pl.x + pl.w / 2, pl.y + pl.h, { dir: pl.dir, t: t, phase: pl.phase, air: !pl.onGround && G.state === 'play', squash: pl.squash, wool: opts.wool, hat: opts.hat, blink: pl.blink > 0 || pl.dead, flash: flash, shield: pl.shield, scale: 0.95, noShadow: !pl.onGround });
+      if (G.state === 'won' || G.state === 'done') c.globalAlpha = Math.max(0, Math.min(1, (G.goal.x + 62 - (pl.x + pl.w / 2)) / 26));
+      if (c.globalAlpha > 0) RD.drawSheep(c, pl.x + pl.w / 2, pl.y + pl.h, { dir: pl.dir, t: t, phase: pl.phase, air: !pl.onGround && G.state === 'play', squash: pl.squash, wool: opts.wool, hat: opts.hat, blink: pl.blink > 0 || pl.dead, flash: flash, shield: pl.shield, scale: 0.95, noShadow: !pl.onGround });
       c.restore();
       if (pl.magnet && G.state === 'play') { c.strokeStyle = 'rgba(255,90,90,' + (0.15 + 0.1 * Math.sin(t * 6)) + ')'; c.lineWidth = 2; c.setLineDash([6, 8]); c.beginPath(); c.arc(pl.x + pl.w / 2, pl.y + pl.h / 2, 60 + Math.sin(t * 4) * 6, 0, 6.3); c.stroke(); c.setLineDash([]); }
       // particles
@@ -431,7 +442,23 @@
       },
       hud: hud, resize: onResize,
       /** Advance the simulation synchronously (used by tests / tooling). */
-      advance: function (sec, inputFn) { var n = Math.round(sec / STEP); for (var i = 0; i < n; i++) { if (inputFn) inputFn(G.t, G.input, pl); step(STEP); } draw(); return { x: pl.x, y: pl.y, state: G.state, coins: G.coins, hearts: pl.hearts }; },
+      advance: function (sec, inputFn, noDraw) { var n = Math.round(sec / STEP); for (var i = 0; i < n; i++) { if (inputFn) inputFn(G.t, G.input, pl); step(STEP); } if (!noDraw) draw(); return { x: pl.x, y: pl.y, state: G.state, coins: G.coins, hearts: pl.hearts, clovers: G.clovers.filter(Boolean).length, inv: pl.inv }; },
+      /** Save / restore the whole simulation (level mode; used by the solver test bot). */
+      snapshot: function () {
+        var keys = ['grid', 'coinsList', 'cloverList', 'enemies', 'springs', 'movers', 'checkpoints', 'crumbles', 'bumps', 'cam', 'clovers', 'input'];
+        var o = { scal: [G.t, G.time, G.coins, G.score, G.distance, G.state, G.wall, G.wallSpeed, G.endT, G.shake || 0, jumpWas] };
+        keys.forEach(function (k) { o[k] = JSON.stringify(G[k]); });
+        var p = {}; for (var k in pl) p[k] = k === 'mover' ? G.movers.indexOf(pl.mover) : pl[k];
+        o.pl = JSON.stringify(p); return o;
+      },
+      restore: function (o) {
+        var keys = ['grid', 'coinsList', 'cloverList', 'enemies', 'springs', 'movers', 'checkpoints', 'crumbles', 'bumps', 'cam', 'clovers'];
+        keys.forEach(function (k) { G[k] = JSON.parse(o[k]); });
+        var inp = JSON.parse(o.input); for (var ik in inp) G.input[ik] = inp[ik];
+        G.t = o.scal[0]; G.time = o.scal[1]; G.coins = o.scal[2]; G.score = o.scal[3]; G.distance = o.scal[4]; G.state = o.scal[5]; G.wall = o.scal[6]; G.wallSpeed = o.scal[7]; G.endT = o.scal[8]; G.shake = o.scal[9]; jumpWas = o.scal[10];
+        var p = JSON.parse(o.pl); for (var k in p) pl[k] = k === 'mover' ? (p[k] >= 0 ? G.movers[p[k]] : null) : p[k];
+        G.particles = [];
+      },
       destroy: function () { cancelAnimationFrame(G.raf); window.removeEventListener('resize', onResize); if (AU) AU.stopMusic(); }
     };
   }

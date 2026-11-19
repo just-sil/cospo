@@ -8,6 +8,7 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "test": "node --test test/*.test.js",
+    "levels:check": "node tools/solve-levels.js",
     "check": "node --check server/index.js && node --check server/supabase.js && node --check server/app.js && for f in public/js/*.js public/js/game/*.js; do node --check $f || exit 1; done"
   },
   "engines": { "node": ">=18" },

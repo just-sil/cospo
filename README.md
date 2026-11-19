@@ -91,6 +91,7 @@ npm start                # zero dependencies, Node 18+  →  http://localhost:30
 ```bash
 npm test        # 26 tests: server API (mock Supabase), level data + SQL consistency, economy rules, headless physics
 npm run check   # syntax check of server and client JS
+npm run levels:check   # a bot plays all 20 levels headless with the real engine and fails if one can't be finished (~5 min)
 ```
 
 ```
@@ -109,7 +110,7 @@ supabase/migrations/20261119000000_init.sql   tables, RLS, economy RPCs, admin R
 test/               api, game, physics tests + mock Supabase
 ```
 
-**Changing levels:** edit the chunks in `levels.js`, run `npm test`, and paste the `level_meta` rows it asks for into the migration. This command prints them:
+**Changing levels:** edit the chunks in `levels.js`, run `npm test` and `npm run levels:check`, and paste the `level_meta` rows the tests ask for into the migration. This command prints them:
 `node -e "require('./public/js/game/levels.js').levelMeta().forEach(m=>console.log('('+m.level+', '+m.maxCoins+', '+m.minTimeMs+'),'))"`
 
 **Honest limits:** a determined cheater can still send fake level results. The server caps the damage to the coins actually present in each level, with time limits, rate limits and daily ad caps. The ledger and admin tools let you find and fix abuse.
