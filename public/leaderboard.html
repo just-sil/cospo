@@ -1,25 +1,58 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#1b1f4f"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/css/site.css"><title>Leaderboard · Woolly Run</title></head><body>
-<div class="wrap">
- <div class="top"><a href="/"><img class="logo" src="/assets/logo.svg" alt="Woolly Run"></a><div class="nav"><span id="wr-chip"></span><a class="chip" href="/">🗺️ Map</a></div></div>
- <h1>🏆 Infinite Mode rankings</h1><div class="muted" style="margin-bottom:12px">Best score of every player · score = metres + 10 per clover</div>
- <div class="tabs"><button id="t-w" class="on">🌍 World</button><button id="t-c">🏳️ Country</button><button id="t-k">🌐 Countries</button></div>
- <div class="card"><div id="pick" style="display:none;margin-bottom:10px"><select id="cc"></select></div><div id="mine" class="muted" style="margin-bottom:8px"></div><div id="out"><span class="spin"></span></div></div>
- <div class="muted" style="text-align:center">Scores are checked on the server. Anyone caught cheating is removed.</div>
-</div>
-<script src="/config.js"></script><script src="/js/wr.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leaderboards – Woolly Run</title>
+<meta name="theme-color" content="#0f1230">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<script src="/config.js"></script>
+</head>
+<body class="has-nav">
+<header id="topbar"></header>
+<main class="wrap" style="max-width:720px">
+  <h1 style="margin-top:22px">🏆 Leaderboards</h1>
+  <div class="tabs" id="tabs"><button data-t="world" class="on">🌍 World</button><button data-t="country">🏳️ Country</button><button data-t="nations">🌐 Nations</button><button data-t="stars">🍀 Clovers</button></div>
+  <div class="row" id="ctyRow" hidden style="margin-top:12px"><select id="cty"></select></div>
+  <div id="me" style="margin-top:12px"></div>
+  <div class="podium" id="podium"></div>
+  <div id="list"><p class="mut">Loading…</p></div>
+  <div class="ad-slot" data-format="banner"></div>
+</main>
+<script src="/js/core.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/ads.js"></script>
 <script>
-(function(){var $=function(i){return document.getElementById(i)},tab='w',me=null;
-if(!WR.configured()){$('out').textContent='This server is not connected to Supabase yet.';return}
-WR.countrySelect($('cc'));
-function set(t){tab=t;['w','c','k'].forEach(function(x){$('t-'+x).className=x===t?'on':''});$('pick').style.display=t==='c'?'block':'none';load()}
-function load(){$('out').innerHTML='<span class="spin"></span>';$('mine').textContent='';
- if(tab==='k'){WR.rpc('country_ranking',{p_limit:50}).then(function(r){$('out').innerHTML=!r||!r.length?'<div class="muted">No countries yet.</div>':'<table class="lbt">'+r.map(function(x){return '<tr class="'+(me&&me.country===x.country?'me':'')+'"><td class="rk">'+x.rnk+'.</td><td>'+WR.flag(x.country)+'</td><td class="nm">'+WR.esc(WR.cname(x.country))+'</td><td class="sc">'+x.total+'</td><td class="ds">'+x.players+' players</td></tr>'}).join('')+'</table><div class="muted" style="margin-top:8px">Country score = sum of its top 10 players.</div>'}).catch(function(e){$('out').textContent=WR.errMsg(e)});return}
- var c=tab==='c'?($('cc').value||(me&&me.country)||''):'';
- if(tab==='c'&&!c){$('out').innerHTML='<div class="muted">Choose a country above.</div>';return}
- WR.rpc('leaderboard',{p_scope:tab==='c'?'country':'world',p_country:c||null,p_limit:50}).then(function(r){$('out').innerHTML=WR.rows(r);
-  if(me&&me.best_score>0)WR.rpc('my_rank',{p_scope:tab==='c'?'country':'world'}).then(function(m){if(m)$('mine').innerHTML='You: <b>#'+m.rank+'</b> of '+m.total+' · best '+m.score})}).catch(function(e){$('out').textContent=WR.errMsg(e)})}
-$('t-w').onclick=function(){set('w')};$('t-c').onclick=function(){set('c')};$('t-k').onclick=function(){set('k')};$('cc').onchange=load;
-(WR.hasStoredSession()?WR.me():Promise.resolve(null)).then(function(p){me=p;if(p&&p.country)$('cc').value=p.country;load()});
+(function () {
+  'use strict';
+  var W = Wool, $ = function (id) { return document.getElementById(id); }, tab = 'world';
+  UI.header('ranks');
+  $('cty').innerHTML = UI.countries().map(function (c) { return '<option value="' + c.code + '">' + UI.flag(c.code) + ' ' + UI.esc(c.name) + '</option>'; }).join('');
+  function rows(list, val, sub) {
+    if (!list || !list.length) return '<p class="mut">No entries yet – be the first!</p>';
+    var top = list.slice(0, 3), medal = ['🥇', '🥈', '🥉'];
+    $('podium').innerHTML = list.length >= 3 ? [1, 0, 2].map(function (i) { var r = top[i]; return '<div class="p' + (i + 1) + '"><b>' + medal[i] + '</b><span>' + UI.flag(r.country) + ' ' + UI.esc(r.name || UI.countryName(r.country)) + '</span><small class="mut">' + val(r) + '</small></div>'; }).join('') : '';
+    return list.map(function (r, i) { return '<div class="lb-row' + (r.is_me ? ' me' : '') + '"><span class="rk">' + (i < 3 ? medal[i] : '#' + (r.rnk || i + 1)) + '</span><span class="nm">' + UI.flag(r.country) + ' ' + UI.esc(r.name || UI.countryName(r.country)) + (sub ? '<br><small>' + sub(r) + '</small>' : '') + '</span><span class="sc">' + val(r) + '</span></div>'; }).join('');
+  }
+  function load() {
+    $('ctyRow').hidden = tab !== 'country'; $('podium').innerHTML = ''; $('me').innerHTML = '';
+    if (!W.hasBackend()) { $('list').innerHTML = '<div class="card"><p>Online leaderboards need the server. Your local best Rush score is <b>' + UI.fmt(W.state.best.score) + '</b>.</p></div>'; return; }
+    $('list').innerHTML = '<p class="mut">Loading…</p>';
+    var p;
+    if (tab === 'world' || tab === 'country') p = W.rpc('leaderboard', { p_scope: tab, p_country: $('cty').value, p_limit: 50 }).then(function (l) { return rows(l, function (r) { return UI.fmt(r.score); }, function (r) { return r.distance + ' m'; }); });
+    else if (tab === 'nations') p = W.rpc('country_ranking', { p_limit: 100 }).then(function (l) { return rows(l, function (r) { return UI.fmt(r.total); }, function (r) { return r.players + ' players · best ' + UI.fmt(r.best); }); });
+    else p = W.rpc('stars_leaderboard', { p_limit: 50 }).then(function (l) { return rows(l, function (r) { return '🍀 ' + r.stars; }, function (r) { return r.levels + '/20 levels'; }); });
+    p.then(function (h) { $('list').innerHTML = h; }).catch(function (e) { $('list').innerHTML = '<p class="err">' + UI.esc(e.message) + '</p>'; });
+    if (W.loggedIn() && (tab === 'world' || tab === 'country')) W.rpc('my_rank', { p_scope: tab }).then(function (r) { if (r) $('me').innerHTML = '<div class="pill">Your rank: #' + r.rank + ' of ' + r.total + ' · ' + UI.fmt(r.score) + ' pts</div>'; }).catch(function () {});
+  }
+  $('tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (!b) return; tab = b.getAttribute('data-t'); Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); load(); });
+  $('cty').addEventListener('change', load);
+  W.ready().then(function () { var p = W.profile; if (p && p.country) $('cty').value = p.country; else fetch('/api/geo').then(function (r) { return r.json(); }).then(function (g) { if (g.country) $('cty').value = g.country; }).catch(function () {}); load(); });
+  Ads.mount();
 })();
-</script></body></html>
+</script>
+</body>
+</html>

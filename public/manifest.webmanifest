@@ -1,13 +1,13 @@
 {
   "name": "Woolly Run",
   "short_name": "Woolly Run",
-  "description": "A sheep platformer with 10 levels, an infinite mode and world leaderboards.",
+  "description": "A sheep platformer with 20 levels in 5 worlds, an endless storm mode, coins, hats and world leaderboards.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "landscape",
-  "background_color": "#0c1030",
-  "theme_color": "#1b1f4f",
+  "orientation": "any",
+  "background_color": "#0f1230",
+  "theme_color": "#0f1230",
   "icons": [
     { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },

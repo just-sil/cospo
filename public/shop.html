@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sheep Shop – Woolly Run</title>
+<meta name="theme-color" content="#0f1230">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<script src="/config.js"></script>
+</head>
+<body class="has-nav">
+<header id="topbar"></header>
+<main class="wrap">
+  <div class="shop">
+    <aside class="card preview">
+      <canvas id="pv" aria-label="Your sheep"></canvas>
+      <h2 style="margin-top:12px" id="pvName">Your sheep</h2>
+      <p class="mut" style="margin:0">Tap an item to try it on.</p>
+      <div class="ad-slot" data-format="rect"></div>
+    </aside>
+    <section>
+      <div class="tabs" id="tabs">
+        <button data-t="wool" class="on">🐑 Wool</button><button data-t="hat">🎩 Hats</button><button data-t="power">⚡ Power-ups</button><button data-t="free">🎁 Free coins</button>
+      </div>
+      <div class="items" id="items"></div>
+      <div class="freecoins" id="free" hidden>
+        <div class="card"><h3>🎬 Watch an ad</h3><p class="mut">Get <b id="adAmt">30</b> coins for every rewarded ad you watch. <span id="adLeft"></span></p><button class="btn btn-gold btn-block" id="adBtn">Watch &amp; earn</button></div>
+        <div class="card"><h3>🎁 Daily reward</h3><p class="mut" id="dTxt">Come back every day for up to 100 coins.</p><button class="btn btn-primary btn-block" id="dBtn">Claim</button></div>
+        <div class="card"><h3>🍀 Play levels</h3><p class="mut">Coins + 25 first-clear bonus + 10 for each new golden clover. Replays pay ¼.</p><a class="btn btn-blue btn-block" href="/">Go to levels</a></div>
+        <div class="card"><h3>⚡ Woolly Rush</h3><p class="mut">Earn up to 300 coins per run in endless mode.</p><a class="btn btn-pink btn-block" href="/play.html?mode=endless">Run!</a></div>
+      </div>
+      <div class="ad-slot shop-mobile-ad" data-format="banner"></div>
+    </section>
+  </div>
+</main>
+<script src="/js/core.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/ads.js"></script>
+<script src="/js/game/audio.js"></script>
+<script src="/js/game/render.js"></script>
+<script>
+(function () {
+  'use strict';
+  var W = Wool, RD = WoolRender, $ = function (id) { return document.getElementById(id); };
+  var tab = 'wool', trying = null;
+  UI.header('shop');
+  var POWER_EMOJI = { shield: '🫧', magnet: '🧲', heart: '❤️', revive: '💨' };
+
+  function look() { var e = W.state.equipped, t = trying && W.item(trying); return { wool: t && t.kind === 'wool' ? t.key : e.wool, hat: t && t.kind === 'hat' ? t.key : e.hat }; }
+  function draw() {
+    var html = '';
+    $('items').hidden = tab === 'free'; $('free').hidden = tab !== 'free';
+    if (tab === 'free') return drawFree();
+    W.CATALOG.filter(function (i) { return i.kind === tab; }).forEach(function (it) {
+      var own = W.owns(it.id), eq = it.kind !== 'power' && W.state.equipped[it.kind] === it.key;
+      html += '<div class="item' + (eq ? ' eq' : '') + '" data-id="' + it.id + '">' +
+        (it.kind === 'power' ? '<span class="qty">x' + W.qty(it.key) + '</span><div class="big">' + POWER_EMOJI[it.key] + '</div>' : '<canvas data-k="' + it.kind + ':' + it.key + '"></canvas>') +
+        '<div class="nm">' + UI.esc(it.name) + '</div>' + (it.desc ? '<div class="desc">' + UI.esc(it.desc) + '</div>' : '') +
+        (it.kind === 'power' ? '<button class="btn btn-gold btn-sm" data-buy="' + it.id + '">' + UI.COIN + ' ' + it.price + '</button>'
+          : eq ? '<div class="own">✓ Equipped</div>' : own ? '<button class="btn btn-primary btn-sm" data-eq="' + it.id + '">Equip</button>' : '<button class="btn btn-gold btn-sm" data-buy="' + it.id + '">' + UI.COIN + ' ' + UI.fmt(it.price) + '</button>') + '</div>';
+    });
+    $('items').innerHTML = html;
+    Array.prototype.forEach.call($('items').querySelectorAll('canvas'), function (c) { thumbs.push(c); });
+  }
+  function drawFree() {
+    var s = W.state, d = new Date().toISOString().slice(0, 10), used = s.ad && s.ad.day === d ? s.ad.count : 0;
+    $('adAmt').textContent = W.RULES.adCoins; $('adLeft').textContent = (W.RULES.adCap - used) + ' left today.';
+    $('adBtn').disabled = used >= W.RULES.adCap;
+    var ready = W.dailyReady(); $('dBtn').disabled = !ready; $('dBtn').textContent = ready ? 'Claim ' + W.dailyNext().amount + ' coins' : 'Claimed ✓ – back tomorrow';
+  }
+  var thumbs = [];
+  $('tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (!b) return; tab = b.getAttribute('data-t'); Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); trying = null; thumbs = []; draw(); });
+  $('items').addEventListener('click', function (e) {
+    var buy = e.target.closest('[data-buy]'), eq = e.target.closest('[data-eq]'), card = e.target.closest('.item');
+    if (buy) {
+      var it = W.item(buy.getAttribute('data-buy'));
+      UI.modal({ title: 'Buy ' + UI.esc(it.name) + '?', html: '<p>' + UI.COIN + ' <b>' + UI.fmt(it.price) + '</b> coins · you have ' + UI.fmt(W.state.coins) + '</p>', buttons: [{ label: 'Buy', value: true, cls: 'btn-gold' }, { label: 'Cancel', value: false }] }).then(function (ok) {
+        if (!ok) return;
+        W.buy(it.id).then(function () { WoolAudio.play('cash'); UI.toast(it.name + ' bought!', 'ok'); if (it.kind !== 'power') return W.equip(it.id); }).then(function () { trying = null; thumbs = []; draw(); })
+          .catch(function (err) { UI.toast(err.message, 'err'); if (/enough/.test(err.message)) { tab = 'free'; document.querySelector('[data-t="free"]').click(); } });
+      });
+      return;
+    }
+    if (eq) { W.equip(eq.getAttribute('data-eq')).then(function () { trying = null; thumbs = []; draw(); WoolAudio.play('click'); }).catch(function (err) { UI.toast(err.message, 'err'); }); return; }
+    if (card) { var id = card.getAttribute('data-id'); if (W.item(id).kind !== 'power') { trying = id; $('pvName').textContent = W.item(id).name; } }
+  });
+  $('adBtn').addEventListener('click', function () {
+    var b = this; b.disabled = true;
+    Ads.rewarded('free-coins').then(function (ok) {
+      if (!ok) { UI.toast('Watch the whole ad to earn coins', 'err'); return; }
+      return W.adReward('coins').then(function (r) { UI.coinFly(b, 8); UI.toast('+' + r.reward + ' coins!', 'gold'); });
+    }).catch(function (e) { UI.toast(e.message, 'err'); }).then(drawFree);
+  });
+  $('dBtn').addEventListener('click', function () { var b = this; W.claimDaily().then(function (r) { UI.coinFly(b, 10); UI.toast('+' + r.reward + ' coins!', 'gold'); drawFree(); }).catch(function (e) { UI.toast(e.message, 'err'); }); });
+
+  // animated preview + thumbnails
+  var pv = $('pv'), pctx = pv.getContext('2d'), t0 = performance.now();
+  function fit(c) { var d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } return d; }
+  (function loop(now) {
+    var t = (now - t0) / 1000, d = fit(pv), w = pv.clientWidth, h = pv.clientHeight, lk = look();
+    pctx.setTransform(d, 0, 0, d, 0, 0); pctx.clearRect(0, 0, w, h);
+    var jump = Math.max(0, Math.sin(t * 2)) * 30;
+    RD.drawSheep(pctx, w / 2 - 10, h * 0.7 - jump, { dir: 1, t: t, phase: jump > 1 ? 0 : t * 3, air: jump > 1, wool: lk.wool, hat: lk.hat, scale: Math.min(3.2, h / 70) });
+    thumbs.forEach(function (c) {
+      if (!c.isConnected) return; var dd = fit(c), cw = c.clientWidth, ch = c.clientHeight, g = c.getContext('2d'), k = c.getAttribute('data-k').split(':');
+      g.setTransform(dd, 0, 0, dd, 0, 0); g.clearRect(0, 0, cw, ch);
+      if (k[0] === 'wool') RD.drawSheep(g, cw / 2 - 6, ch - 12, { dir: 1, t: t, wool: k[1], hat: 'none', scale: 1.7 });
+      else { g.save(); g.translate(cw / 2, ch / 2 + 18); g.scale(2.8, 2.8); RD.drawHat(g, k[1], t); g.restore(); if (k[1] === 'none') { g.font = '700 30px system-ui'; g.textAlign = 'center'; g.fillText('🚫', cw / 2, ch / 2 + 10); } }
+    });
+    requestAnimationFrame(loop);
+  })(t0);
+
+  W.on('change', function () { if (tab === 'free') drawFree(); });
+  draw(); W.ready().then(function () { thumbs = []; draw(); }); Ads.mount();
+  if (location.hash === '#free') document.querySelector('[data-t="free"]').click();
+})();
+</script>
+</body>
+</html>

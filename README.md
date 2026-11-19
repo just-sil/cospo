@@ -1,101 +1,115 @@
-# 🐑 Woolly Run
+# 🐑 Woolly Run 2
 
-A sheep platformer for the web: **10 levels** on a world map, a separate **Infinite Mode** with an auto-scrolling, ever-faster screen, **world / country leaderboards with flags**, **Google · Facebook · e-mail login**, an **admin panel** (users + ad revenue) and Meta-ads placements. Built on **Supabase** (Auth + Postgres) with a small dependency-free **Node.js** server.
+A canvas sheep platformer for the web: **20 levels in 5 themed worlds**, an endless **Woolly Rush** mode, a **coin economy** with a **shop** (wool colours, hats, power-ups), a **daily reward**, **ad containers** (banner, rectangle, interstitial, rewarded), **world / country / clover leaderboards**, **Google · Facebook · e-mail login** and an **admin panel**. Built on **Supabase** (Auth + Postgres) and a small dependency-free **Node.js** server.
+
+All graphics and sound are generated in code (canvas + WebAudio), so there are no image or audio assets to manage.
 
 ```
-Browser ──(Supabase JS: login, leaderboards, score submit via RPC)──► Supabase (Auth + Postgres + RLS)
-   │
-   └──(/api/*: ad config, ad events, admin)──► Node server ──(service_role key)──► Supabase
+Browser ──(Supabase JS: login, wallet RPCs, leaderboards)──► Supabase (Auth + Postgres + RLS)
+   │                                                           ▲ every coin earned/spent is validated in SQL
+   └──(/api/*: ad config, ad events, admin)──► Node server ──(service_role key)──┘
 ```
 
-## What's included
+## What's in the game
 
-| Area | Details |
+| | |
 |---|---|
-| Game | `public/level-1.html … level-10.html`, `infinite.html`, map hub `index.html`, all-in-one `play.html`, 4 mini-games in `public/extras/` |
-| Login | `public/login.html` – Google, Facebook, e-mail (sign-up, log-in, forgot/reset password), country picker |
-| Rankings | `public/leaderboard.html` – 🌍 world, 🏳️ per country (flag images from flagcdn, emoji fallback), 🌐 country ranking |
-| Account | `public/account.html` – edit name/country, ranks, levels cleared (synced across devices) |
-| Admin | `public/admin.html` (`/admin`) – dashboard, users (search/ban/promote/delete), ads settings, revenue entries, CSV export, score moderation |
-| Backend | `server/` – static hosting + CSP/security headers, `/config.js`, ad config + events, admin API, rate limiting, health check |
-| Database | `supabase/migrations/…init.sql` – tables, RLS, triggers, RPC functions (all validation lives in SQL) |
-| Tests | `npm test` – 22 tests (server API against a mock Supabase, client SDK) |
-| Logo | `public/assets/logo.svg`, `icon.svg`, PNG icons, `favicon.svg`, PWA `manifest.webmanifest` |
+| **Worlds** | 🌼 Sunny Meadow · 🍄 Whispering Woods · 🌵 Dune Desert · ❄️ Frosty Peaks (icy, slippery ground) · 🌋 Ember Volcano. Each has its own sky, parallax layers, weather (petals, fireflies, sand, snow, embers), decorations and enemy skins. |
+| **Levels** | 20 levels (4 per world), built deterministically from 26 hand-made chunks. They get longer and harder, and have checkpoints, 3 golden clovers (stars) each, and a barn at the finish. |
+| **Things in levels** | walkers (stompable), spiky enemies (don't stomp!), flyers, leapers jumping out of water/lava, spikes, liquid pits, crumbling blocks, `?` coin blocks, springs, moving and lift platforms. |
+| **Feel** | coyote time, jump buffering, variable jump height, squash & stretch, particles, screen shake, camera smoothing. |
+| **Woolly Rush** | endless mode: chunks keep coming, difficulty rises with distance, and a storm chases you and keeps getting faster. Score = distance + 5 per coin + 25 per stomp. |
+| **Controls** | keyboard (←/→ or A/D, Space/↑/W to jump, P/Esc pause, R restart) and on-screen touch buttons on phones. |
 
-## 1. Create the Supabase project (≈10 min)
+## Coin economy
 
-1. Go to <https://supabase.com> → **New project**. Save the database password.
-2. **SQL editor → New query**, paste the whole file `supabase/migrations/20250101000000_init.sql`, run it. (Or with the CLI: `supabase link --project-ref <ref> && supabase db push`.)
-3. **Project Settings → API**: copy the **Project URL**, the **anon public** key and the **service_role** key.
-4. **Authentication → URL Configuration**
-   * *Site URL*: your public URL (e.g. `https://game.example.com`; locally `http://localhost:3000`).
-   * *Redirect URLs*: add `https://game.example.com/login.html`, `https://game.example.com/` (and the `http://localhost:3000/...` equivalents for development).
-5. **Authentication → Providers**
-   * **Email**: enabled. In production switch **Confirm email** *on*.
-   * **Google**: create an *OAuth client ID (Web application)* at <https://console.cloud.google.com/apis/credentials>. Add the **Authorized redirect URI** shown in the Supabase Google provider page (`https://<ref>.supabase.co/auth/v1/callback`). Paste client ID + secret into Supabase.
-   * **Facebook**: create an app at <https://developers.facebook.com/apps> → add *Facebook Login* → **Valid OAuth Redirect URI** = `https://<ref>.supabase.co/auth/v1/callback`. Paste app ID + secret into Supabase. (Request `email` permission; switch the app to *Live* mode before launch.)
-6. Optional but recommended: **Authentication → Rate limits / Attack protection** (CAPTCHA) for sign-ups.
+| Source | Coins |
+|---|---|
+| Level coins | new best coins count in full; replays pay ¼ |
+| First clear of a level | +25 |
+| Each new golden clover | +10 |
+| Woolly Rush | `min(coins collected, distance ÷ 3, 300)` per run |
+| Daily reward | 20 → 30 → 40 → 50 → 60 → 70 → 100 (7-day streak) |
+| Rewarded ad | +30, or **double** the last level/run reward (max 15 ads/day, 15 s apart) |
 
-## 2. Configure and run the server
+**Spend** coins in the shop on 6 wool colours, 7 hats, and the power-ups Bubble Shield, Coin Magnet, Extra Heart and Second Wind (continue after falling). Second Wind can also be bought straight from the fail screen.
 
-```bash
-cp .env.example .env      # fill SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, ADMIN_EMAILS, SITE_URL
-npm start                 # no `npm install` needed – zero dependencies, Node 18+
-# open http://localhost:3000
-```
+* **Guests** play with a local save in `localStorage`.
+* **Logged-in players**: the server is the source of truth. Every action is a Postgres RPC that checks the rules: the level must be unlocked, coins ≤ coins in that level, the time must be physically possible, plus rate limits and daily caps. Every change is written to `coin_ledger` for auditing.
+* On the first login on a device, cleared guest levels are replayed through the server, so progress is kept (and re-validated).
+* The coin limits per level (`level_meta`) and shop prices (`shop_items`) live in the migration. `npm test` fails if they drift from the game code.
 
-* `ADMIN_EMAILS`: e-mails listed here become **admin** the first time they sign in (the address must be confirmed). Or promote manually: `update public.profiles set role='admin' where email='you@example.com';`
-* The **service_role key must never reach the browser or git**. Only `SUPABASE_URL` and the *anon* key are exposed (through `/config.js`).
+## Ads
 
-### Docker
-```bash
-docker compose up --build        # uses .env
-```
-### Render / Railway / Fly / any Node host
-Start command `node server/index.js`, health check `/api/health`, set the env vars from `.env.example` and `TRUST_PROXY=1`. A ready `render.yaml` is included. Put it behind HTTPS (the platform does this for you).
+Containers: `<div class="ad-slot" data-format="banner|rect">` on the home page, shop, leaderboard and all in-game menus (start, pause, win, fail). Ads never cover live gameplay.
 
-## 3. Leaderboards (world + country)
+| Placement | Where |
+|---|---|
+| Banner / rectangle | menus and pages |
+| Interstitial | after "Next level" / "Replay" (every N levels, at least X seconds apart) |
+| Rewarded | double coins, continue after failing, free coins in the shop |
 
-* A player picks a **country** at sign-up (auto-suggested from CDN geo headers such as Cloudflare/Vercel) or in *My account*. The flag appears next to every name.
-* Infinite Mode posts the score with the Supabase RPC `submit_score`. **Everything is validated in SQL**: logged-in, not banned, country set, plausible (`distance ≤ 35 m/s × time`, `score ≤ metres + 10 × clovers`), rate-limited (5 s), only each player's top 20 runs are kept.
-* Boards: `leaderboard('world'|'country')`, `country_ranking()` (sum of each country's top-10 players), `my_rank()`.
-* Honest limitation: any score sent from a browser can be forged by a determined cheater; the checks above stop casual tampering and the admin panel (*Scores*) lets you delete suspicious runs and ban accounts. Add replay validation later if you need competitive-grade protection.
+Pick the provider in **Admin → Ads & revenue** (no redeploy needed):
 
-## 4. Ads (Meta) and revenue
+* **demo**: clearly labelled house ads that link to the shop, the endless mode and so on. This is the default until you configure a network.
+* **adsense**: AdSense display units for the containers, and **H5 Games Ads** (`adBreak`) for interstitials and rewarded ads. Enter your `ca-pub-…` ID and slot IDs. You need an approved AdSense account with H5 games ads enabled.
+* **meta**: Meta Instant Games (`FBInstant`) banner, interstitial and rewarded-video placements. These only work when the game runs inside Instant Games.
 
-* Every game page has a **top banner** and a **full-screen ad on game over**. Until you configure Meta, these are clearly labelled demo placeholders.
-* **Real Meta ads** run inside **Meta Instant Games** (the SDK is already included: banner + interstitial via `FBInstant`). Publish the game there, create placements in *Monetization Manager*, then paste the **banner** and **interstitial placement IDs** in **Admin → Ads & revenue → Ad settings** (no redeploy needed). Meta's Audience Network for *native apps* is a different SDK and needs an Android/iOS wrapper.
-* The server records **impressions and clicks** per day (`ad_daily`) and estimates revenue with the eCPM you set. **Real revenue is reported by Meta**, so enter it in *Add real revenue* (or paste daily numbers) and compare estimated vs reported; export CSV any time.
-* Toggle banner / interstitial on or off, or set a minimum gap between full-screen ads, from the same screen.
+The server counts impressions and clicks per placement per day, estimates revenue using your eCPMs, and lets you enter the real reported revenue to compare. CSV export is included.
 
-## 5. Admin panel (`/admin`)
+## 1. Create / upgrade the Supabase project
 
-Dashboard (players, active, new, ads totals, charts, top countries/scores) · Users (search, ban/unban in Supabase Auth too, promote/demote, delete) · Ads & revenue · Scores moderation. Only `role = 'admin'` profiles can call `/api/admin/*`; every request is verified against Supabase Auth.
+1. <https://supabase.com> → **New project** (or use your existing Woolly Run project).
+2. **SQL editor** → paste and run `supabase/migrations/20261119000000_init.sql` (or `supabase db push`).
+   * It can be re-run safely, and it **upgrades a v1 database** in place: it adds the new columns, widens the ad placements and replaces `submit_score`.
+   * Old v1 level progress (`profiles.cleared`) is dropped because the 20 new levels are different. Accounts, names, countries and Rush best scores are kept.
+3. **Project Settings → API**: copy the Project URL, the `anon` key and the `service_role` key.
+4. **Authentication → URL Configuration**: Site URL = your domain. Redirect URLs: `https://your.domain/login.html` and `https://your.domain/`.
+5. **Authentication → Providers**: Email (turn *Confirm email* on in production), Google and Facebook. Their redirect URI is `https://<ref>.supabase.co/auth/v1/callback`.
 
-## 6. Production checklist
-
-- [ ] HTTPS only; `NODE_ENV=production`, `TRUST_PROXY=1` behind a proxy
-- [ ] Confirm-email **on**, CAPTCHA enabled in Supabase
-- [ ] `SUPABASE_SERVICE_ROLE_KEY` only in server env / secret manager
-- [ ] Facebook app in **Live** mode, Google OAuth consent screen published
-- [ ] Meta placement IDs entered, test with a real Instant Games build
-- [ ] Back up the database (Supabase → Database → Backups)
-- [ ] Add your privacy policy / terms links (required by Google, Facebook and Meta)
-- [ ] Monitor `/api/health`
-
-## 7. Development
+## 2. Run the server
 
 ```bash
-npm test          # API tests (mock Supabase) + client tests
-npm run check     # syntax check of the server
+cp .env.example .env     # SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, ADMIN_EMAILS, SITE_URL
+npm start                # zero dependencies, Node 18+  →  http://localhost:3000
 ```
-`supabase start` (CLI + Docker) runs a full local Supabase using `supabase/config.toml`.
 
-## Project layout
+* `ADMIN_EMAILS`: these addresses become admin on first sign-in, once the e-mail is confirmed. The admin panel is at `/admin`.
+* Only `SUPABASE_URL` and the anon key reach the browser (via `/config.js`). The service-role key stays on the server.
+* Docker: `docker compose up --build`. Render: `render.yaml` is included. Health check: `/api/health`.
+* Without a backend (e.g. serving `public/` as static files), the game still works in guest mode with local saves and demo ads.
+
+## 3. Admin panel (`/admin`)
+
+* **Dashboard**: players (total / active / new), coins in circulation, earned vs spent, coin sources, players per level, top countries, best-selling items, and a 30-day ad revenue chart.
+* **Players**: search, give or remove coins (logged in the ledger), ban/unban (also in Supabase Auth), promote/demote, delete.
+* **Ads & revenue**: provider, toggles, frequency, AdSense/Meta IDs, eCPMs, reported revenue, CSV export.
+* **Scores**: moderate Woolly Rush runs.
+
+## Development
+
+```bash
+npm test        # 26 tests: server API (mock Supabase), level data + SQL consistency, economy rules, headless physics
+npm run check   # syntax check of server and client JS
+```
 
 ```
-server/            index.js (boot) · app.js (routes, security, static) · supabase.js (REST/Auth client)
-public/            game pages, login/account/leaderboard/admin, js/wr.js (client SDK), css, assets (logo)
-supabase/          migrations/*.sql, config.toml
-test/              api.test.js, client.test.js, mock-supabase.js
+public/
+  index.html  play.html  shop.html  leaderboard.html  login.html  account.html  admin.html
+  css/app.css
+  js/core.js        save data, coin economy, shop catalog, Supabase sync
+  js/ads.js         ad containers + providers (demo / AdSense / Meta)
+  js/ui.js          top bar + wallet, toasts, modals, flags
+  js/game/levels.js worlds, chunks, deterministic level generator (also used by the tests)
+  js/game/engine.js physics, entities, camera, level + endless modes
+  js/game/render.js all drawing: parallax, tiles, sheep + skins, enemies, items, weather
+  js/game/audio.js  WebAudio sound effects + music loop
+server/             index.js (boot) · app.js (routes, security, static) · supabase.js (REST/Auth client)
+supabase/migrations/20261119000000_init.sql   tables, RLS, economy RPCs, admin RPCs
+test/               api, game, physics tests + mock Supabase
 ```
+
+**Changing levels:** edit the chunks in `levels.js`, run `npm test`, and paste the `level_meta` rows it asks for into the migration. This command prints them:
+`node -e "require('./public/js/game/levels.js').levelMeta().forEach(m=>console.log('('+m.level+', '+m.maxCoins+', '+m.minTimeMs+'),'))"`
+
+**Honest limits:** a determined cheater can still send fake level results. The server caps the damage to the coins actually present in each level, with time limits, rate limits and daily ad caps. The ledger and admin tools let you find and fix abuse.

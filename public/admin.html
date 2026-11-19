@@ -1,68 +1,150 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#1b1f4f"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/site.css"><title>Admin · Woolly Run</title></head><body>
-<div class="wrap wide">
- <div class="top"><div style="display:flex;align-items:center;gap:12px"><img class="logo" src="/assets/logo.svg" alt="Woolly Run"><b style="font-size:20px">Admin</b></div><div class="nav"><a class="chip" href="/">View game</a><button class="chip" id="out" style="display:none">Log out</button></div></div>
- <div id="login" class="card" style="max-width:420px;margin:30px auto;display:none"><h2>Admin sign-in</h2>
-  <label for="em">E-mail</label><input id="em" type="email" autocomplete="username"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
-  <div id="lmsg" class="msg" role="alert"></div><button class="btn pri" id="go" style="margin-top:12px">Sign in</button>
-  <div class="muted" style="margin-top:10px">Signed in with Google/Facebook? Just <a href="/login.html?next=/admin">log in here</a>.</div></div>
- <div id="app" style="display:none">
-  <div class="side" id="side"><button data-t="dash" class="on">📊 Dashboard</button><button data-t="users">👥 Users</button><button data-t="ads">💰 Ads &amp; revenue</button><button data-t="scores">🏆 Scores</button></div>
-  <div id="pane"></div>
- </div>
-</div>
-<script src="/config.js"></script><script src="/js/wr.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin – Woolly Run</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+.adm { display: grid; grid-template-columns: 210px 1fr; gap: 18px; margin: 18px 0; }
+@media (max-width: 820px) { .adm { grid-template-columns: 1fr; } }
+.side { display: flex; flex-direction: column; gap: 6px; } @media (max-width: 820px) { .side { flex-direction: row; overflow-x: auto; } }
+.side button { text-align: left; border: 0; background: rgba(255,255,255,.05); color: var(--mut); font: inherit; font-weight: 800; padding: 10px 14px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
+.side button.on { background: var(--card2); color: #fff; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.chart { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding: 8px 0; }
+.chart i { flex: 1; background: linear-gradient(180deg, var(--blue), var(--pink)); border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
+.chart i:hover::after { content: attr(data-t); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #000; padding: 2px 6px; border-radius: 6px; font-size: 11px; white-space: nowrap; }
+.tbl { overflow-x: auto; } .tbl td, .tbl th { white-space: nowrap; font-size: 14px; }
+.f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } @media (max-width: 600px) { .f2 { grid-template-columns: 1fr; } }
+.chk { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--fg); } .chk input { width: auto; }
+.bar { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-weight: 700; } .bar i { height: 10px; background: var(--pri); border-radius: 5px; }
+.section h2 { margin-top: 0; }
+.tag { padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(255,255,255,.1); } .tag.adm { background: var(--acc); color: #4a2f00; } .tag.ban { background: var(--red); }
+</style>
+<script src="/config.js"></script>
+</head>
+<body>
+<header id="topbar"></header>
+<main class="wrap">
+  <div id="gate" class="card" style="margin-top:20px">Checking access…</div>
+  <div class="adm" id="app" hidden>
+    <nav class="side" id="side"><button data-v="dash" class="on">📊 Dashboard</button><button data-v="users">👥 Players</button><button data-v="ads">📣 Ads &amp; revenue</button><button data-v="scores">🏁 Scores</button></nav>
+    <div>
+      <section class="section" data-s="dash"></section>
+      <section class="section" data-s="users" hidden>
+        <div class="row"><input id="uq" placeholder="Search name, e-mail or country code" style="max-width:340px"><button class="btn btn-blue btn-sm" id="uGo">Search</button><span class="mut" id="uTot"></span></div>
+        <div class="card tbl" style="margin-top:12px;padding:8px"><table><thead><tr><th>Player</th><th>Country</th><th>Coins</th><th>Rush</th><th>🍀</th><th>Joined</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
+        <div class="row" style="margin-top:10px"><button class="btn btn-ghost btn-sm" id="uPrev">◀</button><span id="uPage">1</span><button class="btn btn-ghost btn-sm" id="uNext">▶</button></div>
+      </section>
+      <section class="section" data-s="ads" hidden></section>
+      <section class="section" data-s="scores" hidden><div class="card tbl" style="padding:8px"><table><thead><tr><th>Score</th><th>Distance</th><th>Coins</th><th>Time</th><th>Player</th><th>When</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div></section>
+    </div>
+  </div>
+</main>
+<script src="/js/core.js"></script>
+<script src="/js/ui.js"></script>
 <script>
-(function(){
-var $=function(i){return document.getElementById(i)},E=WR.esc,tab='dash',page=1,q='',me=null;
-function money(n){return '$'+(+n||0).toFixed(2)}function num(n){return (+n||0).toLocaleString()}
-function toast(t,ok){var d=document.createElement('div');d.className='msg '+(ok?'ok':'err');d.style.cssText='position:fixed;right:14px;bottom:14px;z-index:99;max-width:320px';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},3500)}
-function fail(e){toast(e.message||'Error')}
-function bars(cv,labels,sets,colors){var c=cv.getContext('2d'),dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;c.scale(dpr,dpr);c.clearRect(0,0,w,h);
- var n=labels.length,max=1;for(var i=0;i<n;i++){var t=0;sets.forEach(function(s){t+=s[i]||0});max=Math.max(max,t)}
- var bw=(w-40)/n;c.fillStyle='#a9b0d0';c.font='10px system-ui';c.fillText(num(Math.ceil(max)),2,12);
- for(var i=0;i<n;i++){var y=h-18;sets.forEach(function(s,k){var v=(s[i]||0)/max*(h-34);c.fillStyle=colors[k];c.fillRect(34+i*bw+1,y-v,Math.max(1,bw-2),v);y-=v});if(i%5===0||i===n-1){c.fillStyle='#a9b0d0';c.fillText(labels[i].slice(5),34+i*bw,h-4)}}}
-function auth(){WR.me(true).then(function(p){if(!p){$('login').style.display='block';$('app').style.display='none';return}
-  return WR.api('/me').then(function(r){me=r.user;if(me.role!=='admin'){$('login').style.display='block';$('app').style.display='none';$('lmsg').className='msg err';$('lmsg').textContent='This account is not an admin.';return}
-   $('login').style.display='none';$('app').style.display='block';$('out').style.display='inline-flex';render()})}).catch(function(e){$('login').style.display='block';$('lmsg').className='msg err';$('lmsg').textContent=e.message})}
-$('go').onclick=function(){WR.sb().then(function(sb){return sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value})}).then(function(r){if(r.error){$('lmsg').className='msg err';$('lmsg').textContent=r.error.message;return}auth()}).catch(function(e){$('lmsg').className='msg err';$('lmsg').textContent=e.message})};
-$('out').onclick=function(){WR.signOut().then(function(){location.reload()})};
-$('side').onclick=function(e){var b=e.target.closest('button');if(!b)return;tab=b.dataset.t;Array.prototype.forEach.call($('side').children,function(x){x.className=x===b?'on':''});render()};
-function render(){$('pane').innerHTML='<div class="card"><span class="spin"></span></div>';({dash:dash,users:users,ads:ads,scores:scores})[tab]()}
-function dash(){WR.api('/admin/stats').then(function(s){var a=s.ads,u=s.users,ser=a.series;
- var card=function(t,v,sub){return '<div class="stat"><b>'+v+'</b><span>'+t+(sub?' · '+sub:'')+'</span></div>'};
- $('pane').innerHTML='<div class="grid">'+card('Players',num(u.total),'+'+u.new7+' this week')+card('Active (24h)',num(u.active24))+card('Banned',num(u.banned))+card('Scores stored',num(s.scores))+'</div>'+
- '<h2 style="margin:18px 0 8px">Ads</h2><div class="grid">'+card('Today · est. revenue',money(a.today.est),num(a.today.imp)+' impressions')+card('7 days · est.',money(a.week.est),num(a.week.imp)+' imp · '+num(a.week.clk)+' clicks')+card('30 days · est.',money(a.month.est),num(a.month.imp)+' imp')+card('30 days · reported',money(a.month.rep),'entered by you')+'</div>'+
- '<div class="card" style="margin-top:14px"><h2>Impressions per day <span class="muted">(blue banner · orange interstitial)</span></h2><canvas class="ch" id="c1"></canvas></div>'+
- '<div class="card"><h2>Revenue per day <span class="muted">(green estimated · gold reported)</span></h2><canvas class="ch" id="c2"></canvas></div>'+
- '<div class="grid"><div class="card"><h2>Top countries (players)</h2>'+(u.byCountry.map(function(r){return '<div style="padding:4px 0">'+WR.flag(r[0])+' '+E(r[0]==='??'?'Unknown':WR.cname(r[0]))+' <b style="float:right">'+r[1]+'</b></div>'}).join('')||'<span class="muted">No players yet</span>')+'</div>'+
- '<div class="card"><h2>Top scores</h2>'+(s.top.map(function(r,i){return '<div style="padding:4px 0">'+(i+1)+'. '+WR.flag(r.country)+' '+E(r.name)+' <b style="float:right">'+r.score+'</b></div>'}).join('')||'<span class="muted">No scores yet</span>')+'</div></div>';
- var L=ser.map(function(d){return d.date});bars($('c1'),L,[ser.map(function(d){return d.bannerImp}),ser.map(function(d){return d.intImp})],['#4dabf7','#ff922b']);
- bars($('c2'),L,[ser.map(function(d){return d.estRevenue}),ser.map(function(d){return d.reported})],['#51cf66','#ffd43b'])}).catch(fail)}
-function users(){WR.api('/admin/users?page='+page+'&q='+encodeURIComponent(q)).then(function(r){
- $('pane').innerHTML='<div class="card"><div class="row"><div><label>Search name, e-mail or country code</label><input id="sq" value="'+E(q)+'" placeholder="alice@…"></div><button class="btn pri" id="sgo" style="flex:0 0 120px">Search</button></div></div><div class="card tbl"><table><tr><th>Player</th><th>E-mail</th><th>Country</th><th>Best</th><th>Status</th><th>Joined</th><th>Last seen</th><th></th></tr>'+
- r.users.map(function(u){var self=me&&u.id===me.id;return '<tr><td><b>'+E(u.name)+'</b></td><td>'+E(u.email||'')+'</td><td>'+WR.flag(u.country)+' '+E(u.country||'–')+'</td><td>'+num(u.best_score)+'</td><td>'+(u.role==='admin'?'<span class="tag admin">admin</span> ':'')+(u.banned?'<span class="tag ban">banned</span>':'')+'</td><td>'+new Date(u.created_at).toLocaleDateString()+'</td><td>'+new Date(u.last_seen).toLocaleDateString()+'</td><td>'+(self?'<span class="muted">you</span>':'<button class="btn sm" data-a="ban" data-id="'+u.id+'" data-v="'+(!u.banned)+'">'+(u.banned?'Unban':'Ban')+'</button> <button class="btn sm" data-a="role" data-id="'+u.id+'" data-v="'+(u.role==='admin'?'user':'admin')+'">'+(u.role==='admin'?'Remove admin':'Make admin')+'</button> <button class="btn sm red" data-a="del" data-id="'+u.id+'">Delete</button>')+'</td></tr>'}).join('')+
- '</table></div><div class="row"><button class="btn sm" id="pp" '+(page<2?'disabled':'')+'>← Prev</button><span class="muted" style="text-align:center">Page '+page+' · '+num(r.total)+' players</span><button class="btn sm" id="pn" '+(page*25>=r.total?'disabled':'')+'>Next →</button></div>';
- $('sgo').onclick=function(){q=$('sq').value.trim();page=1;users()};$('sq').onkeydown=function(e){if(e.key==='Enter')$('sgo').click()};$('pp').onclick=function(){page--;users()};$('pn').onclick=function(){page++;users()};
- $('pane').onclick=function(e){var b=e.target.closest('button[data-a]');if(!b)return;var id=b.dataset.id,a=b.dataset.a;
-  if(a==='del'){if(!confirm('Permanently delete this player and their scores?'))return;WR.api('/admin/users/'+id,{method:'DELETE'}).then(function(){toast('Deleted',1);users()}).catch(fail)}
-  else{var body=a==='ban'?{banned:b.dataset.v==='true'}:{role:b.dataset.v};if(a==='ban'&&body.banned&&!confirm('Suspend this player?'))return;WR.api('/admin/users/'+id,{method:'PATCH',body:body}).then(function(){toast('Updated',1);users()}).catch(fail)}}}).catch(fail)}
-function ads(){WR.api('/admin/ads').then(function(r){var c=r.config,today=new Date().toISOString().slice(0,10),sw=function(id,v,t){return '<label class="switch"><input type="checkbox" id="'+id+'" '+(v?'checked':'')+'> '+t+'</label>'};
- $('pane').innerHTML='<div class="card"><h2>Ad settings <span class="muted">(applies to every game page within ~15 s)</span></h2>'+sw('a-on',c.enabled,'Ads enabled globally')+
-  '<div class="row" style="margin-top:8px"><div>'+sw('b-on',c.banner.enabled,'Top banner')+'<label>Meta banner placement ID</label><input id="b-id" value="'+E(c.banner.placementId)+'" placeholder="123456789_987654321"></div><div>'+sw('i-on',c.interstitial.enabled,'Game-over full-screen ad')+'<label>Meta interstitial placement ID</label><input id="i-id" value="'+E(c.interstitial.placementId)+'"></div></div>'+
-  '<div class="row"><div><label>Min seconds between full-screen ads (0 = every game over)</label><input id="i-gap" type="number" min="0" value="'+c.interstitial.minGapSec+'"></div><div><label>eCPM banner (USD per 1000 impressions)</label><input id="e-b" type="number" step="0.01" min="0" value="'+c.ecpm.banner+'"></div><div><label>eCPM interstitial (USD)</label><input id="e-i" type="number" step="0.01" min="0" value="'+c.ecpm.interstitial+'"></div></div>'+
-  '<button class="btn pri" id="a-save" style="margin-top:12px;max-width:220px">Save settings</button></div>'+
-  '<div class="card"><h2>Add real revenue <span class="muted">(copy from Meta Monetization Manager)</span></h2><div class="row"><div><label>Date</label><input id="r-d" type="date" value="'+today+'"></div><div><label>Network</label><input id="r-n" value="meta"></div><div><label>Placement</label><select id="r-p"><option>all</option><option>banner</option><option>interstitial</option></select></div><div><label>Amount (USD)</label><input id="r-a" type="number" step="0.01" min="0"></div><div><label>Impressions</label><input id="r-i" type="number" min="0"></div><div><label>Note</label><input id="r-t" maxlength="80"></div></div><button class="btn green" id="r-add" style="margin-top:12px;max-width:200px">Add entry</button> <button class="btn sm" id="csv" style="margin-left:8px">⬇ Export CSV (90 days)</button></div>'+
-  '<div class="card tbl"><h2>Revenue entries</h2><table><tr><th>Date</th><th>Network</th><th>Placement</th><th>Amount</th><th>Impressions</th><th>Note</th><th></th></tr>'+(r.revenue.map(function(x){return '<tr><td>'+x.date+'</td><td>'+E(x.network)+'</td><td>'+E(x.placement)+'</td><td>'+money(x.amount)+'</td><td>'+num(x.impressions)+'</td><td>'+E(x.note||'')+'</td><td><button class="btn sm red" data-del="'+x.id+'">Delete</button></td></tr>'}).join('')||'<tr><td colspan=7 class="muted">No entries yet</td></tr>')+'</table></div>'+
-  '<div class="card tbl"><h2>Last 30 days</h2><table><tr><th>Date</th><th>Banner imp</th><th>Banner clicks</th><th>Full-screen imp</th><th>Clicks</th><th>Est. revenue</th><th>Reported</th></tr>'+r.series.slice().reverse().map(function(d){return '<tr><td>'+d.date+'</td><td>'+num(d.bannerImp)+'</td><td>'+num(d.bannerClk)+'</td><td>'+num(d.intImp)+'</td><td>'+num(d.intClk)+'</td><td>'+money(d.estRevenue)+'</td><td>'+money(d.reported)+'</td></tr>'}).join('')+'</table></div>';
- $('a-save').onclick=function(){WR.api('/admin/ads/config',{method:'PUT',body:{enabled:$('a-on').checked,banner:{enabled:$('b-on').checked,placementId:$('b-id').value},interstitial:{enabled:$('i-on').checked,placementId:$('i-id').value,minGapSec:+$('i-gap').value||0},ecpm:{banner:+$('e-b').value||0,interstitial:+$('e-i').value||0}}}).then(function(){toast('Settings saved',1)}).catch(fail)};
- $('r-add').onclick=function(){WR.api('/admin/ads/revenue',{method:'POST',body:{date:$('r-d').value,network:$('r-n').value,placement:$('r-p').value,amount:+$('r-a').value,impressions:+$('r-i').value||0,note:$('r-t').value}}).then(function(){toast('Added',1);ads()}).catch(fail)};
- $('csv').onclick=function(){WR.api('/admin/ads/export.csv',{raw:true}).then(function(x){return x.blob()}).then(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ads-report.csv';a.click()}).catch(fail)};
- $('pane').onclick=function(e){var b=e.target.closest('button[data-del]');if(!b||!confirm('Delete this revenue entry?'))return;WR.api('/admin/ads/revenue/'+b.dataset.del,{method:'DELETE'}).then(function(){ads()}).catch(fail)}}).catch(fail)}
-function scores(){WR.api('/admin/scores').then(function(r){$('pane').innerHTML='<div class="card tbl"><h2>Top 200 runs <span class="muted">(delete suspicious scores)</span></h2><table><tr><th>#</th><th>Player</th><th>E-mail</th><th>Country</th><th>Score</th><th>Distance</th><th>Clovers</th><th>Time</th><th>When</th><th></th></tr>'+
- r.scores.map(function(s,i){return '<tr><td>'+(i+1)+'</td><td>'+E(s.name)+'</td><td>'+E(s.email||'')+'</td><td>'+WR.flag(s.country)+'</td><td><b>'+num(s.score)+'</b></td><td>'+num(s.distance)+' m</td><td>'+s.clovers+'</td><td>'+s.duration+'s</td><td>'+new Date(s.created_at).toLocaleString()+'</td><td><button class="btn sm red" data-s="'+s.id+'">Delete</button></td></tr>'}).join('')+'</table></div>';
- $('pane').onclick=function(e){var b=e.target.closest('button[data-s]');if(!b||!confirm('Delete this score?'))return;WR.api('/admin/scores/'+b.dataset.s,{method:'DELETE'}).then(function(){scores()}).catch(fail)}}).catch(fail)}
-if(!WR.configured()){$('login').style.display='block';$('lmsg').className='msg err';$('lmsg').textContent='Server is not connected to Supabase yet.';return}
-if(WR.hasStoredSession())auth();else $('login').style.display='block';
+(function () {
+  'use strict';
+  var W = Wool, $ = function (id) { return document.getElementById(id); }, esc = UI.esc, page = 1, me = null;
+  UI.header('');
+  function api(p, o) {
+    o = o || {}; return fetch(p, { method: o.method || 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + W.accessToken() }, body: o.body ? JSON.stringify(o.body) : undefined })
+      .then(function (r) { if ((r.headers.get('content-type') || '').indexOf('json') < 0) return r.text(); return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; }); });
+  }
+  function date(s) { return s ? new Date(s).toLocaleDateString() : '–'; }
+  function money(n) { return '$' + (+n || 0).toFixed(2); }
+  $('side').addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (!b) return; show(b.getAttribute('data-v')); });
+  function show(v) { document.querySelectorAll('#side button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); }); document.querySelectorAll('[data-s]').forEach(function (s) { s.hidden = s.getAttribute('data-s') !== v; }); ({ dash: dash, users: users, ads: ads, scores: scores })[v](); }
+
+  function dash() {
+    var el = document.querySelector('[data-s="dash"]'); el.innerHTML = '<p class="mut">Loading…</p>';
+    api('/api/admin/stats').then(function (s) {
+      var u = s.users, e = s.economy || {}, a = s.ads, max = Math.max.apply(null, a.series.map(function (d) { return d.estRevenue; }).concat([0.0001]));
+      var src = e.bySource || {}, srcMax = Math.max.apply(null, Object.keys(src).map(function (k) { return Math.abs(src[k]); }).concat([1]));
+      var lv = s.levels || [], lvMax = Math.max.apply(null, lv.map(function (x) { return x[1]; }).concat([1]));
+      el.innerHTML = '<h2>Overview</h2><div class="kpis">' +
+        kpi(UI.fmt(u.total), '👥 Players') + kpi(UI.fmt(u.active24), '🟢 Active 24h') + kpi(UI.fmt(u.new7), '✨ New this week') + kpi(UI.fmt(e.circulating), '🪙 Coins held') +
+        kpi(UI.fmt(e.earned7) + ' / ' + UI.fmt(e.spent7), '🪙 Earned / spent 7d') + kpi(money(a.today.est), '💰 Est. revenue today') + kpi(money(a.month.est), '💰 Est. 30 days') + kpi(money(a.month.rep), '🧾 Reported 30 days') + '</div>' +
+        '<div class="card"><h3>Estimated ad revenue · 30 days</h3><div class="chart">' + a.series.map(function (d) { return '<i style="height:' + (d.estRevenue / max * 100) + '%" data-t="' + d.date + ': ' + money(d.estRevenue) + ' · ' + (d.bannerImp + d.rectImp + d.intImp + d.rewImp) + ' imp"></i>'; }).join('') + '</div>' +
+        '<p class="mut">Today: ' + UI.fmt(a.today.imp) + ' impressions (' + UI.fmt(a.today.rewarded) + ' rewarded) · ' + UI.fmt(a.today.clk) + ' clicks</p></div>' +
+        '<div class="f2" style="margin-top:16px"><div class="card"><h3>Coin sources · 30 days</h3>' + Object.keys(src).map(function (k) { return '<div class="bar"><span style="width:80px">' + esc(k) + '</span><i style="width:' + (Math.abs(src[k]) / srcMax * 60) + '%;background:' + (src[k] < 0 ? 'var(--red)' : 'var(--pri)') + '"></i>' + UI.fmt(src[k]) + '</div>'; }).join('') + '</div>' +
+        '<div class="card"><h3>Players per level cleared</h3>' + lv.map(function (x) { return '<div class="bar"><span style="width:30px">' + x[0] + '</span><i style="width:' + (x[1] / lvMax * 70) + '%"></i>' + x[1] + '</div>'; }).join('') + '</div></div>' +
+        '<div class="f2" style="margin-top:16px"><div class="card"><h3>Top countries</h3>' + u.byCountry.map(function (c) { return '<div class="bar">' + UI.flag(c[0]) + ' ' + esc(UI.countryName(c[0] === '??' ? '' : c[0])) + '<b style="margin-left:auto">' + c[1] + '</b></div>'; }).join('') + '</div>' +
+        '<div class="card"><h3>Best-selling items</h3>' + (e.topItems || []).map(function (t) { var it = W.item(t[0]); return '<div class="bar">' + esc(it ? it.name : t[0]) + '<b style="margin-left:auto">' + t[1] + '</b></div>'; }).join('') + '</div></div>';
+    }).catch(function (er) { el.innerHTML = '<p class="err">' + esc(er.message) + '</p>'; });
+  }
+  function kpi(v, l) { return '<div class="stat"><b>' + v + '</b><span>' + l + '</span></div>'; }
+
+  function users() {
+    api('/api/admin/users?q=' + encodeURIComponent($('uq').value) + '&page=' + page).then(function (r) {
+      $('uTot').textContent = r.total + ' players'; $('uPage').textContent = page;
+      $('uBody').innerHTML = r.users.map(function (u) {
+        return '<tr data-id="' + u.id + '"><td><b>' + esc(u.name) + '</b> ' + (u.role === 'admin' ? '<span class="tag adm">admin</span>' : '') + (u.banned ? ' <span class="tag ban">banned</span>' : '') + '<br><small class="mut">' + esc(u.email || '') + '</small></td><td>' + UI.flag(u.country) + ' ' + (u.country || '') + '</td><td>' + UI.fmt(u.coins) + '</td><td>' + UI.fmt(u.best_score) + '</td><td>' + (u.total_stars || 0) + '</td><td>' + date(u.created_at) + '</td>' +
+          '<td><button class="btn btn-sm btn-gold" data-a="coins">🪙</button> <button class="btn btn-sm btn-ghost" data-a="ban">' + (u.banned ? 'Unban' : 'Ban') + '</button> <button class="btn btn-sm btn-ghost" data-a="role">' + (u.role === 'admin' ? 'Demote' : 'Make admin') + '</button> <button class="btn btn-sm btn-pink" data-a="del">✕</button></td></tr>';
+      }).join('') || '<tr><td colspan="7" class="mut">No players found</td></tr>';
+      $('uBody').dataset.users = JSON.stringify(r.users);
+    }).catch(function (e) { UI.toast(e.message, 'err'); });
+  }
+  $('uGo').addEventListener('click', function () { page = 1; users(); }); $('uq').addEventListener('keydown', function (e) { if (e.key === 'Enter') { page = 1; users(); } });
+  $('uPrev').addEventListener('click', function () { if (page > 1) { page--; users(); } }); $('uNext').addEventListener('click', function () { page++; users(); });
+  $('uBody').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b) return; var tr = b.closest('tr'), id = tr.getAttribute('data-id'), u = JSON.parse($('uBody').dataset.users).filter(function (x) { return x.id === id; })[0], a = b.getAttribute('data-a'), p;
+    if (a === 'coins') { var d = prompt('Add (or subtract with -) coins for ' + u.name + ':', '100'); if (!d) return; p = api('/api/admin/users/' + id + '/coins', { method: 'POST', body: { delta: +d, note: 'admin' } }); }
+    if (a === 'ban') p = api('/api/admin/users/' + id, { method: 'PATCH', body: { banned: !u.banned } });
+    if (a === 'role') p = api('/api/admin/users/' + id, { method: 'PATCH', body: { role: u.role === 'admin' ? 'user' : 'admin' } });
+    if (a === 'del') { if (!confirm('Delete ' + u.name + ' permanently?')) return; p = api('/api/admin/users/' + id, { method: 'DELETE' }); }
+    p.then(function () { UI.toast('Done', 'ok'); users(); }).catch(function (er) { UI.toast(er.message, 'err'); });
+  });
+
+  function ads() {
+    var el = document.querySelector('[data-s="ads"]'); el.innerHTML = '<p class="mut">Loading…</p>';
+    api('/api/admin/ads').then(function (r) {
+      var c = r.config;
+      el.innerHTML = '<form class="card" id="adForm"><h2>Ad settings</h2>' +
+        '<div class="f2"><div><label>Provider</label><select name="provider"><option value="demo">Demo / house ads</option><option value="adsense">Google AdSense + H5 Games Ads</option><option value="meta">Meta Instant Games</option></select></div>' +
+        '<div><label class="chk"><input type="checkbox" name="enabled"> Ads enabled</label><label class="chk"><input type="checkbox" name="banner.enabled"> Banner &amp; rectangle containers</label><label class="chk"><input type="checkbox" name="interstitial.enabled"> Interstitials between levels</label><label class="chk"><input type="checkbox" name="rewarded.enabled"> Rewarded ads (coins, revive, double)</label></div></div>' +
+        '<div class="f2"><div><label>Min. seconds between interstitials</label><input type="number" name="interstitial.minGapSec" min="0" max="3600"></div><div><label>Interstitial every N finished levels</label><input type="number" name="interstitial.everyLevels" min="1" max="20"></div></div>' +
+        '<h3 style="margin-top:16px">Google AdSense</h3><div class="f2"><div><label>Publisher ID (ca-pub-…)</label><input name="adsense.client" placeholder="ca-pub-0000000000000000"></div><div><label>Banner slot ID</label><input name="adsense.bannerSlot"></div><div><label>Rectangle slot ID</label><input name="adsense.rectSlot"></div></div>' +
+        '<h3 style="margin-top:16px">Meta Instant Games placements</h3><div class="f2"><div><label>Banner</label><input name="meta.banner"></div><div><label>Interstitial</label><input name="meta.interstitial"></div><div><label>Rewarded video</label><input name="meta.rewarded"></div></div>' +
+        '<h3 style="margin-top:16px">eCPM for estimates (USD per 1000 impressions)</h3><div class="f2"><div><label>Banner</label><input type="number" step="0.01" name="ecpm.banner"></div><div><label>Rectangle</label><input type="number" step="0.01" name="ecpm.rect"></div><div><label>Interstitial</label><input type="number" step="0.01" name="ecpm.interstitial"></div><div><label>Rewarded</label><input type="number" step="0.01" name="ecpm.rewarded"></div></div>' +
+        '<button class="btn btn-primary" style="margin-top:14px">Save settings</button></form>' +
+        '<div class="card" style="margin-top:16px"><h2>Reported revenue</h2><p class="mut">Enter the real numbers from AdSense / Meta Monetization Manager to compare with the estimates.</p>' +
+        '<form id="revForm" class="f2"><div><label>Date</label><input type="date" name="date" required></div><div><label>Amount (USD)</label><input type="number" step="0.01" min="0" name="amount" required></div><div><label>Network</label><select name="network"><option>adsense</option><option>meta</option><option>other</option></select></div><div><label>Impressions</label><input type="number" min="0" name="impressions"></div><div><label>Note</label><input name="note"></div><div style="display:flex;align-items:flex-end"><button class="btn btn-blue">Add</button></div></form>' +
+        '<div class="tbl" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Network</th><th>Amount</th><th>Impr.</th><th>Note</th><th></th></tr></thead><tbody>' + r.revenue.map(function (x) { return '<tr><td>' + x.date + '</td><td>' + esc(x.network) + '</td><td>' + money(x.amount) + '</td><td>' + UI.fmt(x.impressions) + '</td><td>' + esc(x.note || '') + '</td><td><button class="btn btn-sm btn-ghost" data-rev="' + x.id + '">✕</button></td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<p style="margin-top:12px"><a class="btn btn-ghost btn-sm" href="#" id="csv">⬇ Export 90-day CSV</a></p></div>';
+      var f = $('adForm');
+      Array.prototype.forEach.call(f.elements, function (inp) { if (!inp.name) return; var v = inp.name.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, c); if (inp.type === 'checkbox') inp.checked = !!v; else inp.value = v == null ? '' : v; });
+      f.addEventListener('submit', function (e) {
+        e.preventDefault(); var out = {};
+        Array.prototype.forEach.call(f.elements, function (inp) { if (!inp.name) return; var ks = inp.name.split('.'), o = out; for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]] = o[ks[i]] || {}; o[ks[ks.length - 1]] = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? +inp.value : inp.value; });
+        api('/api/admin/ads/config', { method: 'PUT', body: out }).then(function () { UI.toast('Ad settings saved', 'ok'); }).catch(function (er) { UI.toast(er.message, 'err'); });
+      });
+      $('revForm').addEventListener('submit', function (e) { e.preventDefault(); var fd = new FormData(this), b = {}; fd.forEach(function (v, k) { b[k] = v; }); api('/api/admin/ads/revenue', { method: 'POST', body: b }).then(function () { UI.toast('Added', 'ok'); ads(); }).catch(function (er) { UI.toast(er.message, 'err'); }); });
+      el.addEventListener('click', function (e) { var b = e.target.closest('[data-rev]'); if (b) api('/api/admin/ads/revenue/' + b.getAttribute('data-rev'), { method: 'DELETE' }).then(ads); });
+      $('csv').addEventListener('click', function (e) { e.preventDefault(); api('/api/admin/ads/export.csv').then(function (t) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = 'ads-report.csv'; a.click(); }); });
+    }).catch(function (er) { el.innerHTML = '<p class="err">' + esc(er.message) + '</p>'; });
+  }
+  function scores() {
+    api('/api/admin/scores').then(function (r) {
+      $('sBody').innerHTML = r.scores.map(function (s) { return '<tr><td><b>' + UI.fmt(s.score) + '</b></td><td>' + s.distance + ' m</td><td>' + s.coins + '</td><td>' + s.duration + 's</td><td>' + UI.flag(s.country) + ' ' + esc(s.name) + '<br><small class="mut">' + esc(s.email || '') + '</small></td><td>' + date(s.created_at) + '</td><td><button class="btn btn-sm btn-pink" data-sid="' + s.id + '">Delete</button></td></tr>'; }).join('') || '<tr><td colspan="7" class="mut">No scores yet</td></tr>';
+    }).catch(function (e) { UI.toast(e.message, 'err'); });
+  }
+  $('sBody').addEventListener('click', function (e) { var b = e.target.closest('[data-sid]'); if (b && confirm('Delete this score?')) api('/api/admin/scores/' + b.getAttribute('data-sid'), { method: 'DELETE' }).then(scores).catch(function (er) { UI.toast(er.message, 'err'); }); });
+
+  W.ready().then(function () {
+    if (!W.loggedIn()) { $('gate').innerHTML = 'Please <a href="/login.html?next=/admin">log in</a> with an admin account.'; return; }
+    api('/api/me').then(function (r) {
+      me = r.user; if (me.role !== 'admin') { $('gate').textContent = 'This account is not an admin. Add your e-mail to ADMIN_EMAILS (and confirm it) to get access.'; return; }
+      $('gate').hidden = true; $('app').hidden = false; dash();
+    }).catch(function (e) { $('gate').textContent = e.message; });
+  });
 })();
-</script></body></html>
+</script>
+</body>
+</html>
