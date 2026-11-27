@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Theme preview</title><style>body{margin:0;background:#222;display:grid;grid-template-columns:repeat(2,800px);gap:6px}canvas{width:800px;height:420px;display:block}</style></head><body>
+<script src="../public/js/game/levels.js"></script><script src="../public/js/game/audio.js"></script><script src="../public/js/game/render.js"></script><script src="../public/js/game/themes.js"></script><script src="../public/js/game/engine.js"></script>
+<script>
+// Dev-only preview: plays the start of each themed level headless and shows a frame (open from disk: tools/preview-themes.html?l=11,12 or ?l=11&hist=…&cuts=… with a solver run from HIST=1 npm run levels:check).
+var q = new URLSearchParams(location.search), list = (q.get('l') || '11,12,13,14,15,16,17,18,19,20').split(',').map(Number), secs = +(q.get('s') || 6);
+var ACTS = { R: [1, 0, 'hold'], J: [1, 1, 'hold'], T: [1, 1, 'tap'], N: [0, 0, 'none'], L: [-1, 0, 'none'], K: [-1, 1, 'hold'], U: [0, 1, 'hold'], F: [1, 0, 'hold', 1], H: [1, 1, 'hold', 1] };
+if (q.get('hist')) { // replay a solver run (tools/solve-levels.js, HIST=1) and grab frames at the given steps
+  var hist = q.get('hist'), n0 = +q.get('l');
+  q.get('cuts').split(',').map(Number).forEach(function (cut) {
+    var cv = document.createElement('canvas'); document.body.appendChild(cv);
+    var g = WoolGame.create(cv, { mode: 'level', level: n0, wool: 'classic', hat: 'cap' }); g.start(); g.advance(0.2, null, true);
+    for (var i = 0; i < Math.min(cut, hist.length); i++) { var a = ACTS[hist[i]], t0 = null; g.advance(0.15, function (t, inp) { if (t0 === null) t0 = t; inp.right = a[0] > 0; inp.left = a[0] < 0; inp.jump = a[1] ? (a[2] === 'tap' ? t - t0 < 0.05 : true) : false; inp.fire = !!a[3]; }, i < cut - 1); }
+    g.pause();
+  });
+  list = [];
+}
+list.forEach(function (n) {
+  var cv = document.createElement('canvas'); document.body.appendChild(cv);
+  var g = WoolGame.create(cv, { mode: 'level', level: n, wool: 'classic', hat: n % 2 ? 'cap' : 'none' });
+  g.start(); var k = 0;
+  g.advance(secs, function (t, inp) { k++; inp.right = (k % 240) < 200; inp.jump = (k % 90) < 35; inp.fire = k % 50 === 0; });
+  g.pause();
+});
+</script></body></html>

@@ -10,23 +10,24 @@ function sandbox() {
   const win = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, addEventListener: noop, removeEventListener: noop };
   const ctx = { window: win, document: { createElement: mkCanvas }, requestAnimationFrame: () => 0, cancelAnimationFrame: noop, console, Math, Date, JSON };
   ctx.self = win; vm.createContext(ctx);
-  for (const f of ['levels.js', 'render.js', 'engine.js']) { let src = fs.readFileSync(ROOT + f, 'utf8'); if (f === 'levels.js') src = src.replace("typeof module !== 'undefined' && module.exports", 'false'); vm.runInContext(src, ctx); }
+  for (const f of ['levels.js', 'render.js', 'themes.js', 'engine.js']) { let src = fs.readFileSync(ROOT + f, 'utf8'); if (f === 'levels.js') src = src.replace("typeof module !== 'undefined' && module.exports", 'false'); vm.runInContext(src, ctx); }
   return { win, mkCanvas };
 }
 const DT = 0.15;
-const ACTS = { R: [1, 0, 'hold'], J: [1, 1, 'hold'], T: [1, 1, 'tap'], N: [0, 0, 'none'], L: [-1, 0, 'none'], K: [-1, 1, 'hold'], U: [0, 1, 'hold'] };
-function input(a) { const [dir, j, mode] = ACTS[a]; let t0 = null; return (t, inp) => { if (t0 === null) t0 = t; inp.right = dir > 0; inp.left = dir < 0; inp.jump = j ? (mode === 'tap' ? t - t0 < 0.05 : true) : false; }; }
+const ACTS = { R: [1, 0, 'hold'], J: [1, 1, 'hold'], T: [1, 1, 'tap'], N: [0, 0, 'none'], L: [-1, 0, 'none'], K: [-1, 1, 'hold'], U: [0, 1, 'hold'], F: [1, 0, 'hold', 1], H: [1, 1, 'hold', 1] };
+function input(a) { const [dir, j, mode, fire] = ACTS[a]; let t0 = null; return (t, inp) => { if (t0 === null) t0 = t; inp.right = dir > 0; inp.left = dir < 0; inp.jump = j ? (mode === 'tap' ? t - t0 < 0.05 : true) : false; inp.fire = !!fire; }; }
 function solve(n, opts = {}) {
   const { win, mkCanvas } = sandbox();
   const g = win.WoolGame.create(mkCanvas(), { mode: 'level', level: n, items: opts.items || {} });
   const L = g.level(); g.start(); g.advance(0.2, null, true);
   const goalX = L.grid[11].indexOf('G') * 40;
   const B = opts.beam || 40, maxDepth = Math.ceil(L.cols * 40 / 300 / DT * 4);
+  const acts = Object.keys(ACTS).filter(a => ACTS[a][3] ? !!g.world().power : true);
   let beam = [{ snap: g.snapshot(), hist: '', x: 0, hearts: 3, score: 0 }], best = null, maxX = 0;
   for (let d = 0; d < maxDepth; d++) {
     const next = new Map();
     for (const node of beam) {
-      for (const a of Object.keys(ACTS)) {
+      for (const a of acts) {
         if (node.hist.endsWith('U') && a === 'U') continue;
         g.restore(node.snap);
         const r = g.advance(DT, input(a), true);
@@ -48,6 +49,6 @@ function solve(n, opts = {}) {
 module.exports = { solve, sandbox, input, DT, ACTS };
 if (require.main === module) {
   const lv = (process.argv[2] || Array.from({ length: 20 }, (_, i) => i + 1).join(',')).split(',').map(Number), beam = +process.argv[3] || 40; let failed = 0;
-  for (const n of lv) { const t0 = Date.now(); const r = solve(n, { beam }); console.log('level', n, r.ok ? `SOLVED hearts=${r.hearts} coins=${r.coins} clovers=${r.clovers} t=${r.time.toFixed(1)}s` : `STUCK at col ${r.col}/${r.goalCol}`, (failed += r.ok ? 0 : 1, ''), ((Date.now() - t0) / 1000).toFixed(0) + 's'); if (process.env.HIST) console.log(r.hist); }
+  for (const n of lv) { const t0 = Date.now(); let r = solve(n, { beam }); if (!r.ok) r = solve(n, { beam: beam * 4 }); /* wider search before giving up */ console.log('level', n, r.ok ? `SOLVED hearts=${r.hearts} coins=${r.coins} clovers=${r.clovers} t=${r.time.toFixed(1)}s` : `STUCK at col ${r.col}/${r.goalCol}`, (failed += r.ok ? 0 : 1, ''), ((Date.now() - t0) / 1000).toFixed(0) + 's'); if (process.env.HIST) console.log(r.hist); }
   if (failed) { console.error(failed + ' level(s) could not be finished'); process.exitCode = 1; }
 }

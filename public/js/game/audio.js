@@ -39,7 +39,21 @@
     win: function () { [523, 659, 784, 1047, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.17, 1, i * 0.11); }); },
     lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone(f, 0.3, 'sawtooth', 0.12, 1, i * 0.16); }); },
     click: function () { tone(660, 0.05, 'square', 0.08); },
-    cash: function () { [1047, 1319, 1568, 2093].forEach(function (f, i) { tone(f, 0.1, 'square', 0.08, 1, i * 0.05); }); }
+    cash: function () { [1047, 1319, 1568, 2093].forEach(function (f, i) { tone(f, 0.1, 'square', 0.08, 1, i * 0.05); }); },
+    // themed worlds
+    shoot: function () { tone(900, 0.08, 'square', 0.07, 0.5); noise(0.05, 0.05, 3000); },
+    laser: function () { tone(1400, 0.14, 'sawtooth', 0.07, 0.3); },
+    enemyshot: function () { tone(300, 0.12, 'square', 0.06, 0.6); },
+    teleport: function () { [400, 600, 900, 1350, 2000].forEach(function (f, i) { tone(f, 0.12, 'sine', 0.12, 1.3, i * 0.05); }); },
+    catch: function () { [660, 880, 1320].forEach(function (f, i) { tone(f, 0.12, 'triangle', 0.13, 1, i * 0.08); }); },
+    zap: function () { noise(0.1, 0.1, 2500); tone(1800, 0.08, 'square', 0.05, 0.4); },
+    seal: function () { tone(220, 0.5, 'sine', 0.18, 4); [523, 784, 1047].forEach(function (f, i) { tone(f, 0.25, 'triangle', 0.1, 1, 0.1 + i * 0.06); }); },
+    curse: function () { tone(180, 0.5, 'sawtooth', 0.1, 0.5); tone(190, 0.5, 'sawtooth', 0.08, 0.45); },
+    boost: function () { tone(200, 0.4, 'sawtooth', 0.1, 4); noise(0.3, 0.08, 1200); },
+    power: function () { [784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, 0.1, 'square', 0.08, 1, i * 0.05); }); },
+    web: function () { noise(0.12, 0.08, 4000); },
+    whoosh: function () { noise(0.25, 0.1, 600); },
+    swim: function () { tone(500, 0.1, 'sine', 0.06, 1.6); }
   };
   // gentle 16-step pentatonic loop
   var SCALE = [262, 294, 330, 392, 440, 523, 587, 659];

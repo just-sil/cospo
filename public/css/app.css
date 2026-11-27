@@ -155,6 +155,10 @@ th { color: var(--mut); font-size: 13px; text-transform: uppercase; letter-spaci
 .world-locked { filter: grayscale(.7) brightness(.7); }
 .lv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 @media (max-width: 560px) { .lv-grid { grid-template-columns: repeat(2, 1fr); } }
+.lv-grid-5 { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 760px) { .lv-grid-5 { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) { .lv-grid-5 { grid-template-columns: repeat(2, 1fr); } }
+.lv .lw { font-size: 11px; font-weight: 800; opacity: .7; text-align: center; line-height: 1.1; }
 .lv { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px 12px; border-radius: 18px; background: rgba(255,255,255,.92); color: #1a1f4d; text-decoration: none; box-shadow: 0 5px 0 rgba(0,0,0,.25); transition: transform .12s; }
 .lv:hover { transform: translateY(-3px); }
 .lv .num { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 22px; background: var(--blue); color: #fff; box-shadow: inset 0 -4px 0 rgba(0,0,0,.2); }

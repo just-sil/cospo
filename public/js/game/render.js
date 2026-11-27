@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   var T = 40, TAU = Math.PI * 2;
+  function TA() { return window.WoolThemeArt; } // themed-world art (themes.js), optional
 
   // ---------- colour helpers ----------
   function hex(h) { h = h.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); var n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -283,6 +284,7 @@
       for (var j = 8; j >= 0; j--) g.lineTo(j * T / 8, 8 + (j % 2 ? 3 : 0)); g.closePath(); g.fill();
       if (W.id === 'meadow' || W.id === 'forest') { g.fillStyle = W.top; for (var b = 0; b < 6; b++) { var bx = 3 + b * 6.5; g.beginPath(); g.moveTo(bx - 1.5, 1); g.lineTo(bx, -4 - (b % 3)); g.lineTo(bx + 1.5, 1); g.fill(); } }
       if (W.id === 'frost') { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(T / 2, 1, T / 2 + 2, 4, 0, Math.PI, 0); g.fill(); }
+      if (W.theme && TA()) TA().cap(g, W);
       g.fillStyle = rgba('#ffffff', 0.35); g.fillRect(0, 0, T, 1.5);
       if (left) { g.clearRect(0, 0, 3, 3); }
       if (right) { g.clearRect(T - 3, 0, 3, 3); }
@@ -314,6 +316,7 @@
         });
         case 'used': return sprite('used', function (g) { g.fillStyle = '#6b4f3a'; rr(g, 1, 1, T - 2, T - 2, 6); g.fill(); g.fillStyle = '#8a6a50'; rr(g, 2, 2, T - 4, T - 7, 6); g.fill(); g.fillStyle = '#6b4f3a'; g.beginPath(); g.arc(6, 6, 1.6, 0, TAU); g.arc(T - 6, 6, 1.6, 0, TAU); g.fill(); });
         case 'spikes': return sprite('spikes', function (g) {
+          if (TA() && TA().spikes(g, W)) return;
           g.fillStyle = '#495057'; g.fillRect(0, T - 6, T, 6);
           for (var i = 0; i < 4; i++) { var x0 = i * 10; var gr = g.createLinearGradient(x0, 0, x0 + 10, 0); gr.addColorStop(0, '#dee2e6'); gr.addColorStop(1, '#868e96'); g.fillStyle = gr; g.beginPath(); g.moveTo(x0, T - 5); g.lineTo(x0 + 5, T - 24); g.lineTo(x0 + 10, T - 5); g.fill(); }
         });
@@ -336,6 +339,7 @@
         var pts = ridge(w, h, h * 0.55, h * 0.12, 1.3, [2, 5, 9]);
         var gr = g.createLinearGradient(0, h * 0.35, 0, h); gr.addColorStop(0, W.far); gr.addColorStop(1, shade(W.far, -0.15));
         g.fillStyle = gr; g.beginPath(); g.moveTo(0, h); pts.forEach(function (p) { g.lineTo(p[0], p[1]); }); g.lineTo(w, h); g.fill();
+        if (W.theme && TA()) TA().far(g, W, w, h, pts);
         if (W.id === 'frost') { // snow caps on the high parts of the ridge
           g.save(); g.beginPath(); g.moveTo(0, h); pts.forEach(function (p) { g.lineTo(p[0], p[1]); }); g.lineTo(w, h); g.clip();
           g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.moveTo(0, 0); pts.forEach(function (p) { g.lineTo(p[0], Math.min(p[1] + 26, h * 0.5)); }); g.lineTo(w, 0); g.fill(); g.restore();
@@ -350,6 +354,7 @@
         var n = Math.round(w / 70);
         for (var i = 0; i < n; i++) {
           var x = (i + hash(i, 3)) * (w / n), y = pts[Math.min(pts.length - 1, Math.round(x / 4))][1] + 4, s = 0.7 + hash(i, 9) * 0.6;
+          if (W.theme && TA()) { TA().sil(g, W, 1, x, y, s, i); continue; }
           g.fillStyle = shade(W.mid, -0.12);
           if (W.id === 'meadow') { if (i % 5 === 2) windmill(g, x, y, s); else { g.beginPath(); g.arc(x, y - 18 * s, 16 * s, 0, TAU); g.fill(); g.fillRect(x - 2, y - 8 * s, 4, 10 * s); } }
           else if (W.id === 'forest') { g.beginPath(); g.moveTo(x - 16 * s, y); g.lineTo(x, y - 60 * s); g.lineTo(x + 16 * s, y); g.fill(); }
@@ -366,6 +371,7 @@
         var n = Math.round(w / 110);
         for (var i = 0; i < n; i++) {
           var x = (i + hash(i, 13)) * (w / n), y = pts[Math.min(pts.length - 1, Math.round(x / 4))][1] + 6, s = 0.9 + hash(i, 21) * 0.6;
+          if (W.theme && TA()) { TA().sil(g, W, 2, x, y, s, i); continue; }
           g.fillStyle = shade(W.near, -0.18);
           if (W.id === 'meadow' || W.id === 'forest') { g.fillRect(x - 3, y - 26 * s, 6, 26 * s); g.beginPath(); g.arc(x, y - 34 * s, 18 * s, 0, TAU); g.arc(x - 12 * s, y - 24 * s, 12 * s, 0, TAU); g.arc(x + 12 * s, y - 26 * s, 13 * s, 0, TAU); g.fill(); }
           else if (W.id === 'frost') { for (var p = 0; p < 3; p++) { g.beginPath(); g.moveTo(x - (20 - p * 4) * s, y - p * 16 * s); g.lineTo(x, y - (30 + p * 16) * s); g.lineTo(x + (20 - p * 4) * s, y - p * 16 * s); g.fill(); } }
@@ -388,7 +394,7 @@
     }
     function initWeather() {
       R.weather = []; var W = R.world; if (!W) return;
-      var n = { petals: 22, fireflies: 26, sand: 40, snow: 70, embers: 45 }[W.weather] || 0;
+      var n = { petals: 22, fireflies: 26, sand: 40, snow: 70, embers: 45 }[W.weather] || (TA() && TA().weatherCount[W.weather]) || 0;
       for (var i = 0; i < n; i++) R.weather.push({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random(), p: Math.random() * TAU });
     }
 
@@ -397,19 +403,23 @@
       c.setTransform(d, 0, 0, d, 0, 0);
       c.drawImage(R.sky, 0, 0, vw, vh);
       // stars for dark worlds
-      if (W.id === 'volcano' || W.id === 'forest') { c.fillStyle = '#fff'; for (var i = 0; i < 40; i++) { var a = 0.2 + 0.5 * Math.abs(Math.sin(t * 0.8 + i)); c.globalAlpha = W.id === 'forest' ? a * 0.35 : a; c.fillRect(hash(i, 7) * vw, hash(i, 8) * vh * 0.45, 2, 2); } c.globalAlpha = 1; }
+      var starA = W.id === 'volcano' ? 1 : W.id === 'forest' ? 0.35 : (W.theme && TA() ? TA().stars(W) : 0);
+      if (starA) { c.fillStyle = '#fff'; for (var i = 0; i < 40; i++) { var a = 0.2 + 0.5 * Math.abs(Math.sin(t * 0.8 + i)); c.globalAlpha = a * starA; c.fillRect(hash(i, 7) * vw, hash(i, 8) * vh * 0.45, 2, 2); } c.globalAlpha = 1; }
       // sun / moon
       var sx = vw * 0.78 - camX * 0.02 * R.scale, sy = vh * 0.2, sr = Math.min(vw, vh) * 0.07;
-      var sg = c.createRadialGradient(sx, sy, sr * 0.4, sx, sy, sr * 3.2); sg.addColorStop(0, rgba(W.sun, 0.8)); sg.addColorStop(1, rgba(W.sun, 0));
-      c.fillStyle = sg; c.beginPath(); c.arc(sx, sy, sr * 3.2, 0, TAU); c.fill();
-      c.fillStyle = W.sun; c.beginPath(); c.arc(sx, sy, sr, 0, TAU); c.fill();
+      if (!(W.theme && TA() && TA().sky(c, W, vw, vh, t, camX * R.scale))) {
+        var sg = c.createRadialGradient(sx, sy, sr * 0.4, sx, sy, sr * 3.2); sg.addColorStop(0, rgba(W.sun, 0.8)); sg.addColorStop(1, rgba(W.sun, 0));
+        c.fillStyle = sg; c.beginPath(); c.arc(sx, sy, sr * 3.2, 0, TAU); c.fill();
+        c.fillStyle = W.sun; c.beginPath(); c.arc(sx, sy, sr, 0, TAU); c.fill();
+      }
       if (W.id === 'frost') { // aurora
         for (var b = 0; b < 3; b++) { c.strokeStyle = 'rgba(' + (b === 1 ? '150,255,200' : '120,200,255') + ',.18)'; c.lineWidth = 30 - b * 6; c.beginPath(); for (var x = 0; x <= vw; x += 20) c.lineTo(x, vh * (0.14 + b * 0.05) + Math.sin(x / 140 + t * 0.4 + b) * 22); c.stroke(); }
       }
       // clouds
-      if (W.id !== 'volcano') R.clouds.forEach(function (cl) {
+      var cloudA = W.theme && TA() ? TA().clouds(W) : W.id === 'forest' ? 0.35 : 0.85;
+      if (W.id !== 'volcano' && cloudA) R.clouds.forEach(function (cl) {
         var w = R.layers[0] ? R.layers[0].w : vw, x = ((cl.x + t * cl.sp - camX * 0.05 * R.scale) % (w + 200) + w + 200) % (w + 200) - 100;
-        c.fillStyle = 'rgba(255,255,255,' + (W.id === 'forest' ? 0.35 : 0.85) + ')'; c.beginPath();
+        c.fillStyle = 'rgba(255,255,255,' + cloudA + ')'; c.beginPath();
         c.arc(x, cl.y, 18 * cl.s, 0, TAU); c.arc(x + 18 * cl.s, cl.y - 8 * cl.s, 22 * cl.s, 0, TAU); c.arc(x + 40 * cl.s, cl.y, 16 * cl.s, 0, TAU); c.rect(x, cl.y, 40 * cl.s, 14 * cl.s); c.fill();
       });
       // parallax layers (tiled horizontally)
@@ -430,13 +440,14 @@
           case 'embers': p.y -= dt * 0.06 * p.s; p.x += Math.sin(t * 2 + p.p) * dt * 0.02; c.fillStyle = 'rgba(255,' + (120 + Math.floor(p.s * 80)) + ',60,' + (0.5 + 0.5 * Math.sin(t * 5 + p.p)) + ')'; c.beginPath(); c.arc(p.x * vw, p.y * vh, 1 + p.s * 1.5, 0, TAU); c.fill(); break;
           case 'fireflies': p.x += Math.sin(t * 0.7 + p.p) * dt * 0.02; p.y += Math.cos(t * 0.9 + p.p) * dt * 0.015; var a = 0.3 + 0.7 * Math.max(0, Math.sin(t * 2 + p.p * 3)); var g = c.createRadialGradient(p.x * vw, p.y * vh, 0, p.x * vw, p.y * vh, 8); g.addColorStop(0, 'rgba(230,255,140,' + a + ')'); g.addColorStop(1, 'rgba(230,255,140,0)'); c.fillStyle = g; c.beginPath(); c.arc(p.x * vw, p.y * vh, 8, 0, TAU); c.fill(); break;
           case 'petals': p.y += dt * 0.04 * p.s; p.x -= dt * 0.05 * p.s; c.save(); c.translate(p.x * vw, p.y * vh); c.rotate(t * 2 + p.p); c.fillStyle = p.s > 1 ? 'rgba(255,170,200,.85)' : 'rgba(255,255,255,.85)'; c.beginPath(); c.ellipse(0, 0, 4, 2, 0, 0, TAU); c.fill(); c.restore(); break;
+          default: if (TA()) TA().weather(c, W, p, dt, t, vw, vh);
         }
         if (p.y > 1.05) { p.y = -0.05; p.x = Math.random(); } if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); }
         if (p.x < -0.05) { p.x = 1.05; p.y = Math.random(); } if (p.x > 1.05) p.x = -0.05;
       });
       // soft vignette
       var vg = c.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.45, vw / 2, vh / 2, Math.max(vw, vh) * 0.75);
-      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, W.id === 'volcano' ? 'rgba(40,0,10,.45)' : 'rgba(0,0,30,.22)');
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, (W.theme && TA() && TA().vignette(W)) || (W.id === 'volcano' ? 'rgba(40,0,10,.45)' : 'rgba(0,0,30,.22)'));
       c.fillStyle = vg; c.fillRect(0, 0, vw, vh);
     };
 
@@ -449,6 +460,7 @@
         for (var i = 0; i <= 8; i++) c.lineTo(x + i * 5, y + 10 + Math.sin(t * 3 + (x + i * 5) * 0.08) * 3);
         c.lineTo(x + T, y + T); c.closePath(); c.fill();
         c.fillStyle = W.id === 'volcano' ? 'rgba(255,240,150,.6)' : 'rgba(255,255,255,.45)'; c.fillRect(x + ((t * 20 + x) % 30), y + 12 + Math.sin(t * 3 + x) * 2, 8, 2);
+        if (W.theme && TA()) TA().liquidTop(c, W, x, y, t);
         if (W.id === 'volcano' && hash(x, Math.floor(t * 2)) > 0.92) { c.fillStyle = 'rgba(255,200,80,.8)'; c.beginPath(); c.arc(x + 20, y + 8, 3, 0, TAU); c.fill(); }
       } else c.fillRect(x, y, T + 0.5, T + 0.5);
     };

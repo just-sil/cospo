@@ -9,7 +9,7 @@ function sandbox() {
   const win = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, addEventListener: noop, removeEventListener: noop };
   const ctx = { window: win, document: { createElement: mkCanvas }, requestAnimationFrame: () => 0, cancelAnimationFrame: noop, console, Math, Date, JSON };
   ctx.self = win; vm.createContext(ctx);
-  for (const f of ['levels.js', 'render.js', 'engine.js']) {
+  for (const f of ['levels.js', 'render.js', 'themes.js', 'engine.js']) {
     let src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'game', f), 'utf8');
     if (f === 'levels.js') src = src.replace("typeof module !== 'undefined' && module.exports", 'false');
     vm.runInContext(src, ctx);

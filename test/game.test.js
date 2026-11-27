@@ -2,7 +2,11 @@
 /* Level data + economy consistency: the browser game, the client economy and the SQL must agree. */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
 const L = require('../public/js/game/levels.js');
-const SQL = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261119000000_init.sql'), 'utf8');
+const MIG = path.join(__dirname, '..', 'supabase', 'migrations');
+const MIGRATIONS = fs.readdirSync(MIG).filter(f => f.endsWith('.sql')).sort().map(f => fs.readFileSync(path.join(MIG, f), 'utf8'));
+const SQL = MIGRATIONS[0];
+// level limits: the newest migration that (re)writes level_meta wins
+const LEVEL_SQL = MIGRATIONS.filter(m => m.includes('insert into public.level_meta')).pop();
 
 function loadCore() {
   const store = {};
@@ -11,11 +15,34 @@ function loadCore() {
   return ctx.window.Wool;
 }
 
-test('there are 20 levels in 5 worlds', () => {
-  assert.equal(L.LEVEL_COUNT, 20); assert.equal(L.WORLDS.length, 5); assert.equal(L.LEVEL_NAMES.length, 20);
+test('there are 20 levels: 3 classic worlds, then a themed world for each of levels 11-20', () => {
+  assert.equal(L.LEVEL_COUNT, 20); assert.equal(L.LEVEL_NAMES.length, 20); assert.equal(L.LEVEL_WORLD.length, 20);
+  assert.equal(L.WORLDS.length, 15); assert.equal(L.THEMES.length, 10);
+  const themes = []; for (let n = 11; n <= 20; n++) { const w = L.worldOf(n); assert.ok(w.theme, 'level ' + n + ' is themed'); themes.push(w.theme); }
+  assert.deepEqual(themes, ['space', 'ocean', 'pirate', 'ninja', 'cultivation', 'racing', 'critter', 'demon', 'studio', 'hero']);
+  for (let n = 1; n <= 10; n++) assert.ok(!L.worldOf(n).theme, 'level ' + n + ' is a classic world');
 });
 test('every chunk is rectangular and fits in 14 rows', () => {
-  for (const c of L.CHUNKS) { assert.ok(c.rows.length <= L.ROWS, c.id); assert.equal(new Set(c.rows.map(r => r.length)).size, 1, c.id + ' has ragged rows'); assert.ok(/^[.#=B?o*^~whbfsMVCGP]+$/.test(c.rows.join('')), c.id + ' has an unknown tile'); }
+  const all = L.CHUNKS.concat(...Object.values(L.THEME_CHUNKS));
+  for (const c of all) { assert.ok(c.rows.length <= L.ROWS, c.id); assert.equal(new Set(c.rows.map(r => r.length)).size, 1, c.id + ' has ragged rows'); assert.ok(/^[.#=B?o*^~whbfsMVCGPTXkrynZcLK>QF]+$/.test(c.rows.join('')), c.id + ' has an unknown tile'); assert.equal((c.rows.join('').match(/\*/g) || []).length, 1, c.id + ' needs one clover slot'); }
+  for (const t of Object.keys(L.THEME_CHUNKS)) assert.ok(L.THEME_CHUNKS[t].length >= 6, t + ' has enough chunks');
+});
+test('themed levels use their own chunks and mechanics', () => {
+  const has = (n, re) => re.test(L.buildLevel(n).grid.map(r => r.join('')).join(''));
+  const space = L.buildLevel(11);
+  assert.equal(space.zones.length, 5); assert.deepEqual(space.zones.map(z => z.world.zone), ['Moon', 'Mars', 'Saturn', 'Neptune', 'Jupiter']);
+  assert.equal((space.grid[11].join('').match(/T/g) || []).length, 4, 'a teleporter at the end of each planet');
+  space.zones.forEach((z, i) => { if (i) assert.equal(space.grid[11][z.col - 5], 'T'); });
+  assert.ok(space.zones[0].world.phys.grav < 1, 'low gravity on the moon');
+  assert.ok(L.worldOf(12).phys.swim); assert.ok(has(12, /k/) && has(12, /X/), 'sharks and whirlpools');
+  assert.ok(has(13, /M/) && has(13, /X/) && has(13, /r/), 'sand ships, twisters and skeleton gunners');
+  assert.ok(has(14, /n/) && L.worldOf(14).power === 'star', 'hidden ninjas + ninja stars');
+  assert.ok(has(15, /Z/) && L.worldOf(15).power === 'qi', 'divine seals + qi');
+  assert.ok(has(16, />/) && L.worldOf(16).phys.car, 'kart + boost pads');
+  assert.ok(has(17, /K/) && L.worldOf(17).power === 'orb', 'critters + capture orbs');
+  assert.ok(has(18, /c/) && has(18, /Z/), 'curses + seals');
+  assert.ok(has(19, /F/), 'falling stage lights');
+  assert.ok(has(20, /L/) && has(20, /Q/) && L.worldOf(20).power === 'hero', 'laser gates + hero powers');
 });
 test('every level: deterministic, one start, one goal, 3 clovers, ground under the start and goal', () => {
   for (let n = 1; n <= 20; n++) {
@@ -25,16 +52,17 @@ test('every level: deterministic, one start, one goal, 3 clovers, ground under t
     assert.equal(a.clovers, 3, 'clovers in ' + n); assert.equal(a.grid.length, 14);
     const row = r => a.grid[r]; const pc = row(11).indexOf('P'), gc = row(11).indexOf('G');
     assert.equal(row(12)[pc], '#'); assert.equal(row(12)[gc], '#');
-    assert.ok(a.cols > 100, 'level ' + n + ' long enough');
+    assert.ok(a.cols >= 165, 'level ' + n + ' long enough');
   }
 });
 test('levels get longer and harder', () => {
   const m = L.levelMeta(); assert.ok(m[19].cols > m[0].cols * 2);
-  const hard = n => { const f = L.buildLevel(n).grid.map(r => r.join('')).join(''); return (f.match(/[\^~whbf]/g) || []).length; };
+  const hard = n => { const f = L.buildLevel(n).grid.map(r => r.join('')).join(''); return (f.match(/[\^~whbfXkrynLF]/g) || []).length; };
   assert.ok(hard(20) > hard(1) * 3);
 });
 test('no ground gap is wider than a jump (5 tiles) unless something bridges it', () => {
   for (let n = 1; n <= 20; n++) {
+    if (L.worldOf(n).phys && L.worldOf(n).phys.swim) continue; // underwater you can swim over pits
     const g = L.buildLevel(n).grid; let gap = 0;
     for (let c = 0; c < g[0].length; c++) {
       const col = g.map(r => r[c]).join('');
@@ -44,7 +72,7 @@ test('no ground gap is wider than a jump (5 tiles) unless something bridges it',
   }
 });
 test('level_meta in the SQL migration matches the generator', () => {
-  for (const m of L.levelMeta()) assert.ok(SQL.includes(`(${m.level}, ${m.maxCoins}, ${m.minTimeMs})`), 'level_meta row for level ' + m.level + ' is out of date');
+  for (const m of L.levelMeta()) assert.ok(LEVEL_SQL.includes(`(${m.level}, ${m.maxCoins}, ${m.minTimeMs})`), 'level_meta row for level ' + m.level + ' is out of date');
 });
 test('shop prices in the SQL migration match the client catalog', () => {
   const W = loadCore();

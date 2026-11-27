@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Woolly Run</title>
-<meta name="description" content="Woolly Run – a sheep platformer with 20 levels in 5 worlds, an endless storm mode, coins, a hat shop and world leaderboards.">
+<meta name="description" content="Woolly Run – a sheep platformer with 20 levels across 13 worlds (space, ocean, pirates, ninjas, racing and more), an endless storm mode, coins, a hat shop and world leaderboards.">
 <meta name="theme-color" content="#0f1230">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/icon-192.png"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
     <canvas id="heroCv" aria-hidden="true"></canvas>
     <div class="hero-in">
       <h1>Woolly<b>Run</b></h1>
-      <p>Hop through 20 levels in 5 wild worlds, grab golden clovers, dress up your sheep and outrun the storm.</p>
+      <p>Hop through 20 levels, from sunny meadows to space, shark reefs, pirate dunes and Hero City, grab golden clovers, dress up your sheep and outrun the storm.</p>
       <div class="row">
         <a class="btn btn-primary btn-lg" id="contBtn" href="/play.html?level=1">▶ Play level 1</a>
         <a class="btn btn-blue btn-lg" href="/play.html?mode=endless">⚡ Rush</a>
@@ -59,12 +59,19 @@
 <script src="/js/game/levels.js"></script>
 <script src="/js/game/audio.js"></script>
 <script src="/js/game/render.js"></script>
+<script src="/js/game/themes.js"></script>
 <script>
 (function () {
   'use strict';
   var W = Wool, L = WoolLevels, $ = function (id) { return document.getElementById(id); };
   UI.header('home');
-  var GRAD = ['linear-gradient(160deg,#4fb3ff,#7ed36f)', 'linear-gradient(160deg,#1f5f5a,#3f8f5a)', 'linear-gradient(160deg,#ff9e5e,#e0b673)', 'linear-gradient(160deg,#3b5fa8,#a9c4e8)', 'linear-gradient(160deg,#2b1530,#c2452f)'];
+  // map sections: three classic worlds, then one themed world per level (11-20)
+  var SECTIONS = [
+    { from: 1, to: 4, label: 'WORLD 1', name: L.WORLDS[0].name, emoji: L.WORLDS[0].emoji, bg: 'linear-gradient(160deg,#4fb3ff,#7ed36f)' },
+    { from: 5, to: 8, label: 'WORLD 2', name: L.WORLDS[1].name, emoji: L.WORLDS[1].emoji, bg: 'linear-gradient(160deg,#1f5f5a,#3f8f5a)' },
+    { from: 9, to: 10, label: 'WORLD 3', name: L.WORLDS[2].name, emoji: L.WORLDS[2].emoji, bg: 'linear-gradient(160deg,#ff9e5e,#e0b673)' },
+    { from: 11, to: 20, label: 'LEVELS 11-20 · A NEW WORLD EVERY LEVEL', name: 'Adventure Worlds', emoji: '🌟', themed: true, bg: 'linear-gradient(160deg,#151a33 0%,#0b4f7a 22%,#a8455a 42%,#4a2c5e 58%,#3a8dde 74%,#8a1c2c 88%,#2d4a8a 100%)' }
+  ];
 
   function render() {
     var s = W.state, next = W.nextLevel(), allDone = W.clearedCount() >= W.LEVEL_COUNT;
@@ -72,14 +79,14 @@
     $('contBtn').href = '/play.html?level=' + next;
     $('stCoins').textContent = UI.fmt(s.coins); $('stClv').textContent = W.totalStars() + '/60'; $('stLv').textContent = W.clearedCount() + '/20'; $('stBest').textContent = UI.fmt(s.best.score);
     var html = '';
-    L.WORLDS.forEach(function (w, wi) {
-      var first = wi * 4 + 1, locked = !W.unlocked(first), stars = 0;
-      for (var k = 0; k < 4; k++) stars += W.stars(first + k);
-      html += '<section class="world' + (locked ? ' world-locked' : '') + '" style="background:' + GRAD[wi] + '"><div class="world-h"><span style="font-size:34px">' + w.emoji + '</span><div><small style="font-weight:800;opacity:.85">WORLD ' + (wi + 1) + '</small><h2>' + w.name + '</h2></div><span class="pill">🍀 ' + stars + '/12</span></div><div class="lv-grid">';
-      for (var i = 0; i < 4; i++) {
-        var n = first + i, un = W.unlocked(n), done = W.cleared(n), st = W.stars(n);
+    SECTIONS.forEach(function (sec, si) {
+      var first = sec.from, count = sec.to - sec.from + 1, locked = !W.unlocked(first), stars = 0;
+      for (var k = 0; k < count; k++) stars += W.stars(first + k);
+      html += '<section class="world' + (locked ? ' world-locked' : '') + '" style="background:' + sec.bg + '"><div class="world-h"><span style="font-size:34px">' + sec.emoji + '</span><div><small style="font-weight:800;opacity:.85">' + sec.label + '</small><h2>' + sec.name + '</h2></div><span class="pill">🍀 ' + stars + '/' + count * 3 + '</span></div><div class="lv-grid' + (count > 4 ? ' lv-grid-5' : '') + '">';
+      for (var i = 0; i < count; i++) {
+        var n = first + i, un = W.unlocked(n), done = W.cleared(n), st = W.stars(n), lw = L.worldOf(n);
         html += '<a class="lv' + (done ? ' done' : '') + (!un ? ' locked' : '') + (n === next && !done ? ' next' : '') + '" href="/play.html?level=' + n + '"' + (!un ? ' aria-disabled="true" tabindex="-1"' : '') + '>' +
-          '<span class="num">' + (un ? n : '🔒') + '</span><span class="nm">' + UI.esc(L.LEVEL_NAMES[n - 1]) + '</span>' +
+          '<span class="num">' + (un ? n : '🔒') + '</span>' + (sec.themed ? '<span class="lw">' + lw.emoji + ' ' + UI.esc(lw.name) + '</span>' : '') + '<span class="nm">' + UI.esc(L.LEVEL_NAMES[n - 1]) + '</span>' +
           '<span class="st">' + [0, 1, 2].map(function (j) { return '<span class="' + (j < st ? '' : 'off') + '">🍀</span>'; }).join('') + '</span></a>';
       }
       html += '</div></section>';

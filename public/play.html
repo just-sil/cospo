@@ -30,7 +30,12 @@ body.touch.playing .pad { display: flex; }
 .pad button { width: 78px; height: 78px; border-radius: 50%; border: 3px solid rgba(255,255,255,.45); background: rgba(10,12,40,.4); color: #fff; font-size: 30px; font-weight: 900; touch-action: none; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .pad button.on { background: rgba(91,227,125,.55); transform: scale(.94); }
 .pad.r button { width: 96px; height: 96px; font-size: 18px; }
-@media (max-height: 420px) { .pad button { width: 64px; height: 64px; } .pad.r button { width: 80px; height: 80px; } }
+.pad.r { align-items: flex-end; }
+.pad.r #bF { width: 74px; height: 74px; font-size: 28px; margin-bottom: 30px; display: none; }
+body.has-power .pad.r #bF { display: block; }
+@media (max-height: 420px) { .pad button { width: 64px; height: 64px; } .pad.r button { width: 80px; height: 80px; } .pad.r #bF { width: 60px; height: 60px; margin-bottom: 20px; } }
+.chip.pw { font-size: 15px; } .chip.cursed { background: rgba(120,30,160,.75); animation: wob .5s infinite; }
+@media (max-width: 760px) { .chip.pw { font-size: 12px; padding: 3px 8px; } }
 /* overlays */
 .ov { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(8,10,35,.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); overflow: auto; }
 .panel { width: min(460px, 100%); text-align: center; max-height: calc(100dvh - 32px); overflow: auto; }
@@ -79,12 +84,14 @@ body.touch.playing .pad { display: flex; }
   <div class="chip"><span>🪙</span><span id="hCoins">0</span></div>
   <div class="chip clv" id="hClv"></div>
   <div class="chip" id="hDist" hidden>0 m</div>
+  <div class="chip pw" id="hPow" hidden></div>
+  <div class="chip pw" id="hZone" hidden></div>
   <div class="sp"></div>
   <div class="chip lvname" id="hTime">0:00</div>
   <button class="icon-btn" id="pauseBtn" aria-label="Pause">⏸</button>
 </div>
 <div class="pad l"><button id="bL" aria-label="Left">◀</button><button id="bR" aria-label="Right">▶</button></div>
-<div class="pad r"><button id="bJ" aria-label="Jump">JUMP</button></div>
+<div class="pad r"><button id="bF" aria-label="Use power">✴</button><button id="bJ" aria-label="Jump">JUMP</button></div>
 <div class="rotate" id="rotHint">↻ Rotate your phone for a bigger view</div>
 
 <!-- start -->
@@ -166,6 +173,7 @@ body.touch.playing .pad { display: flex; }
 <script src="/js/game/levels.js"></script>
 <script src="/js/game/audio.js"></script>
 <script src="/js/game/render.js"></script>
+<script src="/js/game/themes.js"></script>
 <script src="/js/game/engine.js"></script>
 <script>
 (function () {
@@ -185,6 +193,7 @@ body.touch.playing .pad { display: flex; }
     if (game) game.destroy();
     game = WoolGame.create(canvas, { mode: endless ? 'endless' : 'level', level: n, wool: W.state.equipped.wool, hat: W.state.equipped.hat, items: items || {}, onHud: hud, onEnd: ended, world: endless ? (new Date().getDate() % 5) : undefined });
     bindInput();
+    document.body.classList.toggle('has-power', !!game.world().power);
     return game;
   }
 
@@ -195,12 +204,19 @@ body.touch.playing .pad { display: flex; }
     var m = Math.floor(h.time / 60), s = Math.floor(h.time % 60); $('hTime').textContent = m + ':' + (s < 10 ? '0' : '') + s;
     if (endless) { $('hDist').textContent = h.distance + ' m · ' + h.score + ' pts'; $('hTime').innerHTML = '<span class="storm">🌩️ ' + h.wallGap.toFixed(0) + ' m</span>'; }
     else $('hClv').innerHTML = h.clovers.map(function (c) { return '<span class="' + (c ? '' : 'off') + '">🍀</span>'; }).join('');
+    var pw = $('hPow');
+    if (h.cursed) { pw.hidden = false; pw.className = 'chip pw cursed'; pw.textContent = '☠ Cursed!'; }
+    else if (h.power) { pw.hidden = false; pw.className = 'chip pw'; pw.textContent = h.power.e + ' ' + h.power.name + (h.power.ammo >= 0 ? ' × ' + h.power.ammo : '') + (h.team ? ' · 🐾 ' + h.team : ''); }
+    else if (h.boost) { pw.hidden = false; pw.className = 'chip pw'; pw.textContent = '⚡ BOOST'; }
+    else pw.hidden = true;
+    $('hZone').hidden = !h.zone; if (h.zone) $('hZone').textContent = '🪐 ' + h.zone;
+    if (h.power) $('bF').textContent = h.power.e;
   }
   if (endless) { $('hClv').hidden = true; $('hDist').hidden = false; }
 
   // ---------- input ----------
   var keys = {};
-  function sync() { if (!game) return; game.input.left = !!(keys.ArrowLeft || keys.KeyA || keys.tl); game.input.right = !!(keys.ArrowRight || keys.KeyD || keys.tr); game.input.jump = !!(keys.Space || keys.ArrowUp || keys.KeyW || keys.KeyZ || keys.KeyK || keys.tj); }
+  function sync() { if (!game) return; game.input.left = !!(keys.ArrowLeft || keys.KeyA || keys.tl); game.input.right = !!(keys.ArrowRight || keys.KeyD || keys.tr); game.input.jump = !!(keys.Space || keys.ArrowUp || keys.KeyW || keys.KeyZ || keys.KeyK || keys.tj); game.input.fire = !!(keys.KeyX || keys.KeyF || keys.KeyJ || keys.ShiftLeft || keys.ShiftRight || keys.tf); }
   function bindInput() { sync(); }
   addEventListener('keydown', function (e) {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.code) >= 0) e.preventDefault();
@@ -220,7 +236,7 @@ body.touch.playing .pad { display: flex; }
     b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
-  touchBtn('bL', 'tl'); touchBtn('bR', 'tr'); touchBtn('bJ', 'tj');
+  touchBtn('bL', 'tl'); touchBtn('bR', 'tr'); touchBtn('bJ', 'tj'); touchBtn('bF', 'tf');
   // sliding a thumb between the left/right buttons
   document.querySelector('.pad.l').addEventListener('pointermove', function (e) {
     var el = document.elementFromPoint(e.clientX, e.clientY); if (!el || (el.id !== 'bL' && el.id !== 'bR')) return;
@@ -237,7 +253,8 @@ body.touch.playing .pad { display: flex; }
       var lv = game.level();
       $('sWorld').textContent = lv.world.emoji + ' ' + lv.world.name + ' · Level ' + n; $('sTitle').textContent = lv.name;
       var st = W.stars(n); $('sStars').innerHTML = [0, 1, 2].map(function (i) { return '<span class="' + (i < st ? 'on' : '') + '">🍀</span>'; }).join('');
-      $('sDesc').innerHTML = 'Find the 3 golden clovers and reach the barn. ' + (lv.world.slippery ? '<b>Careful: the ground is icy!</b>' : '') + '<br>🪙 ' + (W.state.levels[n] ? W.state.levels[n].coins : 0) + ' / ' + lv.maxCoins + ' coins collected';
+      $('sDesc').innerHTML = (lv.world.tips ? lv.world.tips + ' Find the 3 golden clovers and reach the finish.' : 'Find the 3 golden clovers and reach the barn. ' + (lv.world.slippery ? '<b>Careful: the ground is icy!</b>' : '')) + '<br>🪙 ' + (W.state.levels[n] ? W.state.levels[n].coins : 0) + ' / ' + lv.maxCoins + ' coins collected';
+      $('sTips').textContent = '←/→ or A/D to move · Space/↑ to jump' + (lv.world.power ? ' · X / F / Shift to use your power' : ' · hold to jump higher · stomp enemies!');
     }
     renderPowers();
     show('ovStart');
